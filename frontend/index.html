@@ -478,6 +478,42 @@ dialog .riga { margin-top: 16px; }
 .consegna .conteggi { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .consegna .conteggi li { display: inline-flex; align-items: center; gap: 6px; }
 
+/* ── PDF di consegna schematico ─────────────────────────────────────────── */
+/* Documento costruito al momento del salvataggio: intestazione, riepilogo,
+   poi le sezioni A-J con le voci raggruppate per stato in elenchi puntati. */
+.documento-pdf { display: none; }
+.doc { font: 400 10.5pt/1.4 var(--font-body); color: #1d2433; }
+.doc .dicitura { margin: 0 0 4mm; font: 500 8.5pt/1.3 var(--font-mono); color: #5b6475; letter-spacing: .02em; }
+.doc .mancanti { margin: 0 0 4mm; padding: 2.5mm 3mm; border: 2px solid #d92d20; border-radius: 2mm; color: #b42318; font: 700 12pt/1.3 var(--font-body); }
+.doc h1 { margin: 0; font: 800 30pt/1 var(--font-display); text-transform: uppercase; letter-spacing: .01em; }
+.doc h1 small { display: block; margin-top: 1.5mm; font: 600 11pt/1.2 var(--font-body); text-transform: none; color: #5b6475; }
+.doc .versione { margin: 4mm 0 0; font: 800 15pt/1.1 var(--font-display); text-transform: uppercase; }
+.doc .versione.bozza { color: #92400e; }
+.doc .versione small { font: 500 9.5pt var(--font-body); text-transform: none; color: #5b6475; margin-left: 2mm; }
+.doc .dati { margin: 4mm 0 0; border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+.doc .dati th { width: 34mm; text-align: left; vertical-align: top; padding: 1mm 3mm 1mm 0; font: 500 8pt/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; color: #5b6475; }
+.doc .dati td { padding: 1mm 0; vertical-align: top; overflow-wrap: anywhere; }
+.doc h2 { margin: 7mm 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 1.5px solid currentColor; font: 800 15pt/1.1 var(--font-display); text-transform: uppercase; break-after: avoid; }
+.doc h2 .lettera { display: inline-block; min-width: 8mm; }
+.doc h2 small { float: right; margin-top: 1.5mm; font: 500 8.5pt var(--font-body); text-transform: none; color: #5b6475; }
+.doc h3 { display: flex; align-items: center; gap: 2mm; margin: 3.5mm 0 1mm; font: 700 10pt/1.2 var(--font-body); break-after: avoid; }
+.doc h3 .n { font-weight: 500; color: #5b6475; }
+.doc ul { margin: 0; padding-left: 5mm; }
+.doc li { margin: 0 0 1.2mm; break-inside: avoid; overflow-wrap: anywhere; }
+.doc li b { font-weight: 700; }
+.doc .rif { color: #5b6475; font-size: 8.5pt; white-space: nowrap; }
+.doc .nota { display: block; color: #5b6475; font-size: 9pt; }
+.doc .nota.chk { color: #92400e; }
+.doc .elenco-breve { columns: 2; column-gap: 8mm; }
+.doc .elenco-breve li { margin-bottom: .6mm; }
+.doc .vuota { margin: 0; color: #5b6475; font-style: italic; }
+.doc .conteggi { display: flex; flex-wrap: wrap; gap: 1.5mm 6mm; margin: 0; padding: 0; list-style: none; font-size: 10pt; }
+.doc .conteggi li { display: inline-flex; align-items: center; gap: 1.5mm; margin: 0; }
+.doc .sez { border-left: 2.5mm solid var(--tinta); padding-left: 4mm; margin-top: 6mm; }
+.doc .sez h2 { margin-top: 0; color: var(--tinta); }
+.doc .legenda { margin-top: 3mm; font-size: 8.5pt; color: #5b6475; }
+.doc .piede { margin-top: 8mm; padding-top: 2mm; border-top: 1px solid #c5cad3; font: 500 8pt var(--font-mono); color: #5b6475; }
+
 @page { size: A4; margin: 12mm; }
 @media print {
   /* In stampa vale sempre il tema chiaro, con i colori di stato forzati */
@@ -530,6 +566,9 @@ dialog .riga { margin-top: 16px; }
   details > *:not(summary) { display: block !important; }
   a { color: inherit !important; text-decoration: none !important; }
   body.chat-aperta { padding-right: 0 !important; }
+  /* Con una scheda aperta si salva solo il documento schematico */
+  body.pdf-schema > *:not(#documento-pdf) { display: none !important; }
+  body.pdf-schema #documento-pdf { display: block !important; }
 }
 </style>
 </head>
@@ -635,7 +674,7 @@ dialog .riga { margin-top: 16px; }
       <div class="tools">
         <button type="button" class="btn primary" id="apri-chat">Voci aperte</button>
         <button type="button" class="btn" id="salva">Salva file di lavoro</button>
-        <button type="button" class="btn" id="stampa">Stampa / PDF</button>
+        <button type="button" class="btn" id="stampa" title="Salva la scheda come PDF di consegna">Salva PDF</button>
         <span class="indicatore" id="indicatore" aria-live="polite"></span>
         <button type="button" class="btn" id="aggiungi">Aggiungi o ricarica regolamenti</button>
         <button type="button" class="btn" id="tema" title="Tema chiaro o scuro">Tema: automatico</button>
@@ -710,6 +749,9 @@ dialog .riga { margin-top: 16px; }
     <button type="button" class="btn" id="annulla-aggiungi">Annulla</button>
   </div>
 </dialog>
+
+<!-- ═══ PDF di consegna: documento schematico, visibile solo nel salvataggio ═ -->
+<div id="documento-pdf" class="documento-pdf" aria-hidden="true"></div>
 
 <script>
 (function () {
@@ -1988,31 +2030,198 @@ dialog .riga { margin-top: 16px; }
       }).join('') + '</ul>';
   }
 
-  // Prima della stampa (dal pulsante, da Ctrl+P o dal menu del browser):
-  // intestazione aggiornata, tutte le voci visibili, citazioni aperte.
+  // Documento schematico del PDF: intestazione, riepilogo, poi le sezioni A-J
+  // con le voci raggruppate per stato in elenchi puntati. Nessun dato nuovo:
+  // valori, motivi e risposte sono quelli della scheda, con fonte e pagina.
+  var ORDINE_PDF = ['confermato', 'chiarito', 'da_verificare', 'in_attesa', 'non_specificato', 'non_applicabile'];
+
+  function riferimentoBreve(v) {
+    var perFonte = {}, ordine = [];
+    (v.citazioni || []).forEach(function (c) {
+      if (!perFonte[c.fonte]) { perFonte[c.fonte] = []; ordine.push(c.fonte); }
+      if (perFonte[c.fonte].indexOf(String(c.pagina)) < 0) perFonte[c.fonte].push(String(c.pagina));
+    });
+    return ordine.map(function (f) { return etichettaFonte(f) + ', p. ' + perFonte[f].join(', '); }).join(' · ');
+  }
+  function quando(c) { return [c.da, c.il ? dataBreve(c.il) : ''].filter(Boolean).join(', '); }
+
+  function rigaPdf(v, se) {
+    var c = v.chiarimento || {};
+    var rif = riferimentoBreve(v);
+    var testa = '<b>' + esc(v.parametro) + '</b>';
+    var rifHtml = rif ? ' <span class="rif">— ' + esc(rif) + '</span>' : '';
+    if (se === 'confermato') return '<li>' + testa + ': ' + esc(conFonti(v.valore)) + rifHtml + '</li>';
+    if (se === 'chiarito') {
+      return '<li>' + testa + ': ' + esc(c.valore || '') +
+        '<span class="nota">Chiarito dal PM · fonte: ' + esc(c.fonte || 'non indicata') + (quando(c) ? ' · ' + esc(quando(c)) : '') + '</span>' +
+        (v.valore ? '<span class="nota">Dal regolamento: ' + esc(conFonti(v.valore)) + (rif ? ' (' + esc(rif) + ')' : '') + '</span>' : '') +
+        (c.nota ? '<span class="nota">Nota: ' + esc(c.nota) + '</span>' : '') + '</li>';
+    }
+    if (se === 'da_verificare') {
+      return '<li>' + testa + ': ' + (v.valore ? esc(conFonti(v.valore)) : '<i>nessun valore certo</i>') + rifHtml +
+        '<span class="nota chk">Da verificare: ' + esc(conFonti(v.motivo) || 'passaggio da verificare') + '</span></li>';
+    }
+    if (se === 'in_attesa') {
+      return '<li>' + testa + ': in attesa di risposta da ' + esc(c.chi || 'non indicato') + (c.dal ? ', dal ' + esc(c.dal) : '') +
+        (v.valore ? '<span class="nota">Dal regolamento: ' + esc(conFonti(v.valore)) + (rif ? ' (' + esc(rif) + ')' : '') + '</span>' : '') +
+        (c.nota ? '<span class="nota">Nota: ' + esc(c.nota) + '</span>' : '') + '</li>';
+    }
+    if (se === 'non_applicabile') return '<li>' + testa + (quando(c) ? ' <span class="rif">— ' + esc(quando(c)) + '</span>' : '') + '</li>';
+    return '<li>' + testa + '</li>';
+  }
+
+  function documentoConsegna() {
+    var s = stato.scheda;
+    var c = conteggi(s.voci);
+    var aperte = c.da_verificare + c.non_specificato;
+    var oggi = new Date().toLocaleDateString('it-IT');
+    var nomeFiera = (s.fiera && s.fiera.nome) || 'Fiera';
+    var html = '<div class="doc">' +
+      '<p class="dicitura">' + esc(DICITURA_CONSEGNA) + '</p>' +
+      (campiMancanti() ? '<p class="mancanti">Nome PM e numero di commessa mancanti</p>' : '') +
+      '<h1>' + esc(nomeFiera) + '<small>Scheda prescrizioni tecniche per la progettazione dello stand</small></h1>' +
+      (aperte
+        ? '<p class="versione bozza">Bozza<small>' + aperte + (aperte === 1 ? ' voce ancora aperta' : ' voci ancora aperte') + ' · salvata il ' + oggi + '</small></p>'
+        : '<p class="versione">Versione del giorno ' + oggi + (c.in_attesa ? '<small>' + c.in_attesa + (c.in_attesa === 1 ? ' voce in attesa' : ' voci in attesa') + ' di risposta</small>' : '') + '</p>');
+
+    var righe = [
+      ['Fiera', nomeFiera], ['Date', (s.fiera && s.fiera.date) || ''],
+      ['Numero commessa', $('campo-commessa').value.trim()], ['Nome PM', $('campo-pm').value.trim()],
+      ['Ultimo intervento', s.aggiornata ? dataBreve(s.aggiornata.il) + (s.aggiornata.da ? ', ' + s.aggiornata.da : '') : '']
+    ];
+    html += '<table class="dati"><tbody>' + righe.map(function (r) {
+      return '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + esc(r[1] || '—') + '</td></tr>';
+    }).join('') + '<tr><th scope="row">Fonti</th><td><ul>' + (s.fonti || []).map(function (f) {
+      return '<li>' + esc((RUOLI[f.ruolo] || 'Fonte') + ': ' + f.file + ' (' + f.pagine + ' pp.)') + '</li>';
+    }).join('') + '</ul></td></tr></tbody></table>';
+
+    // Riepilogo: conteggi, poi cosa resta da chiudere e cosa è in attesa
+    var daChiudere = s.voci.filter(eAperta);
+    var inAttesa = s.voci.filter(function (v) { return statoEffettivo(v) === 'in_attesa'; });
+    html += '<h2>Riepilogo</h2><ul class="conteggi">' + ORDINE_PDF.map(function (k) {
+      return '<li><span class="gl ' + STATI[k].k + '"></span>' + STATI[k].nome + ': <b>' + c[k] + '</b></li>';
+    }).join('') + '</ul>';
+    html += '<h3><span class="gl chk"></span>Da chiudere <span class="n">(' + daChiudere.length + ')</span></h3>' +
+      (daChiudere.length ? '<ul>' + daChiudere.map(function (v) {
+        return '<li>' + esc(v.sezione) + ' · <b>' + esc(v.parametro) + '</b>' + (statoEffettivo(v) === 'non_specificato' ? ' <span class="rif">— non trattato dalle fonti</span>' : (v.motivo ? ' <span class="rif">— ' + esc(conFonti(v.motivo)) + '</span>' : '')) + '</li>';
+      }).join('') + '</ul>' : '<p class="vuota">Nessuna voce da chiudere.</p>');
+    if (inAttesa.length) {
+      html += '<h3><span class="gl att"></span>In attesa di risposta <span class="n">(' + inAttesa.length + ')</span></h3><ul>' + inAttesa.map(function (v) {
+        var r = v.chiarimento || {};
+        return '<li>' + esc(v.sezione) + ' · <b>' + esc(v.parametro) + '</b> <span class="rif">— da ' + esc(r.chi || 'non indicato') + (r.dal ? ', dal ' + esc(r.dal) : '') + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    html += '<p class="legenda">Confermato: la citazione contiene il dato ed è stata ritrovata dal software nel PDF. Chiarito dal PM: valore fornito dal PM con la sua fonte, non dal regolamento. Da verificare: passaggio ambiguo, condizionato o con citazione non ritrovata. Non specificato: le fonti caricate non trattano il parametro. Valori e citazioni nella forma del regolamento, senza conversioni.</p>';
+
+    // Sezioni A-J, voci raggruppate per stato
+    stato.config.sezioni.forEach(function (sez) {
+      var voci = s.voci.filter(function (v) { return v.sezione === sez.lettera; });
+      var t = TINTE[sez.lettera] || [222, 8];
+      var cs = conteggi(voci);
+      var sintesi = ORDINE_PDF.filter(function (k) { return cs[k]; }).map(function (k) { return STATI[k].nome + ' ' + cs[k]; }).join(' · ');
+      html += '<section class="sez" style="--tinta:hsl(' + t[0] + ' ' + t[1] + '% 34%)"><h2><span class="lettera">' + esc(sez.lettera) + '</span>' + esc(sez.titolo) + (sintesi ? '<small>' + esc(sintesi) + '</small>' : '') + '</h2>';
+      if (!voci.length) html += '<p class="vuota">Nessuna prescrizione nelle fonti caricate.</p>';
+      ORDINE_PDF.forEach(function (k) {
+        var gruppo = voci.filter(function (v) { return statoEffettivo(v) === k; });
+        if (!gruppo.length) return;
+        var breve = k === 'non_specificato' || k === 'non_applicabile';
+        html += '<h3><span class="gl ' + STATI[k].k + '"></span>' + STATI[k].nome + ' <span class="n">(' + gruppo.length + ')</span></h3>' +
+          '<ul' + (breve ? ' class="elenco-breve"' : '') + '>' + gruppo.map(function (v) { return rigaPdf(v, k); }).join('') + '</ul>';
+      });
+      html += '</section>';
+    });
+    html += '<p class="piede">' + esc(DICITURA_CONSEGNA) + ' · ' + esc(nomeFiera) + (s.commessa && s.commessa.numero ? ' · commessa ' + esc($('campo-commessa').value.trim()) : '') + ' · ' + oggi + '</p></div>';
+    return html;
+  }
+
+  function nomeFilePdf() {
+    var s = stato.scheda;
+    var fiera = String(s.fiera && s.fiera.nome || 'scheda').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '');
+    var commessa = $('campo-commessa').value.trim();
+    return (fiera || 'scheda') + (FORMATO_COMMESSA.test(commessa) ? '_' + commessa : '') + '_consegna';
+  }
+
+  // Prima del salvataggio (dal pulsante, da Ctrl+P o dal menu del browser):
+  // si prepara il documento schematico e il titolo, che il browser propone
+  // come nome del file PDF.
   var primaDellaStampa = null;
   window.addEventListener('beforeprint', function () {
     if (!stato.scheda || $('vista').hidden) return;
-    var chiusi = Array.prototype.slice.call(document.querySelectorAll('#cards details:not([open])'));
-    chiusi.forEach(function (d) { d.open = true; });
-    primaDellaStampa = { filtro: stato.filtro, chiusi: chiusi };
-    $('stampa-testa').innerHTML = intestazioneConsegna();
-    applicaFiltro('all');
+    $('documento-pdf').innerHTML = documentoConsegna();
+    document.body.classList.add('pdf-schema');
+    primaDellaStampa = { titolo: document.title };
+    document.title = nomeFilePdf();
   });
   window.addEventListener('afterprint', function () {
     if (!primaDellaStampa) return;
-    primaDellaStampa.chiusi.forEach(function (d) { d.open = false; });
-    applicaFiltro(primaDellaStampa.filtro);
+    document.body.classList.remove('pdf-schema');
+    $('documento-pdf').innerHTML = '';
+    document.title = primaDellaStampa.titolo;
     primaDellaStampa = null;
   });
 
-  // Il browser non permette di bloccare la stampa avviata dal menu: in quel
-  // caso il PDF porta la dicitura rossa. Dal pulsante e da Ctrl+P, invece,
-  // l'app controlla prima i campi obbligatori.
-  function stampa() {
-    if (!stato.scheda) return;
-    if (!controllaObbligatori('stampare il PDF')) return;
-    window.print();
+  // "Salva PDF" (e Ctrl+P): l'app controlla i campi obbligatori, il servizio
+  // genera il file e la pagina lo scarica. La stampa avviata dal menu del
+  // browser, che non si può bloccare, produce lo stesso documento schematico
+  // (sopra) con la dicitura rossa se i campi mancano.
+  var pdfInCorso = false;
+  async function stampa() {
+    if (!stato.scheda || pdfInCorso) return;
+    if (!controllaObbligatori('salvare il PDF')) return;
+    var s = stato.scheda;
+    var bottone = $('stampa');
+    pdfInCorso = true;
+    bottone.disabled = true;
+    bottone.textContent = 'Preparazione del PDF…';
+    try {
+      var intestazioni = { 'Content-Type': 'application/json' };
+      var codice = leggiLocale(CHIAVE_CODICE);
+      if (codice) intestazioni['X-Codice-Accesso'] = codice;
+      var corpo = {
+        nomeFile: nomeFilePdf(),
+        intestazione: {
+          commessa: $('campo-commessa').value.trim(),
+          pm: $('campo-pm').value.trim(),
+          ultimoIntervento: s.aggiornata ? dataBreve(s.aggiornata.il) + (s.aggiornata.da ? ', ' + s.aggiornata.da : '') : '',
+          data: new Date().toLocaleDateString('it-IT')
+        },
+        scheda: {
+          fiera: { nome: $('campo-fiera').value.trim() || (s.fiera && s.fiera.nome) || '', date: $('campo-date').value.trim() || (s.fiera && s.fiera.date) || '' },
+          fonti: (s.fonti || []).map(function (f) { return { id: f.id, file: f.file, ruolo: f.ruolo, pagine: f.pagine }; }),
+          voci: s.voci.map(function (v) {
+            return { id: v.id, sezione: v.sezione, parametro: v.parametro, stato: v.stato, valore: v.valore, motivo: v.motivo,
+              citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina }; }), chiarimento: v.chiarimento || null };
+          })
+        }
+      };
+      var risposta;
+      try {
+        risposta = await fetch(endpoint() + '/api/pdf', { method: 'POST', headers: intestazioni, body: JSON.stringify(corpo) });
+      } catch (e) {
+        throw new Error('Il servizio non risponde. Controlla la connessione e riprova.');
+      }
+      if (!risposta.ok) {
+        var dati = {};
+        try { dati = await risposta.json(); } catch (e) { /* risposta non JSON */ }
+        if (risposta.status === 401) scriviLocale(CHIAVE_CODICE, null);
+        throw new Error((dati.errore || 'Il servizio ha risposto con un errore (' + risposta.status + ').') +
+          (risposta.status === 401 ? ' Salva il file di lavoro, chiudi la scheda e inserisci di nuovo il codice d\'accesso.' : ''));
+      }
+      var url = URL.createObjectURL(await risposta.blob());
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = corpo.nomeFile + '.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    } catch (err) {
+      alert('Non è stato possibile creare il PDF. ' + err.message);
+    } finally {
+      pdfInCorso = false;
+      bottone.disabled = false;
+      bottone.textContent = 'Salva PDF';
+    }
   }
   $('stampa').addEventListener('click', stampa);
   document.addEventListener('keydown', function (e) {

@@ -1,6 +1,6 @@
 # Scheda regolamenti fiera
 
-Webapp interna WES. Il PM carica i regolamenti tecnici di una fiera (PDF dell'ente fiera e/o dell'organizzatore); l'app estrae le prescrizioni che vincolano la progettazione dello stand, verifica ogni citazione nel PDF e le mostra in dieci schede a colori (A-J). Una chat guida il PM a chiudere le voci aperte; il lavoro si interrompe e si riprende con un file di lavoro firmato; la consegna è un PDF ottenuto con la stampa del browser.
+Webapp interna WES. Il PM carica i regolamenti tecnici di una fiera (PDF dell'ente fiera e/o dell'organizzatore); l'app estrae le prescrizioni che vincolano la progettazione dello stand, verifica ogni citazione nel PDF e le mostra in dieci schede a colori (A-J). Una chat guida il PM a chiudere le voci aperte; il lavoro si interrompe e si riprende con un file di lavoro firmato; la consegna è un PDF schematico che il pulsante **Salva PDF** scarica direttamente.
 
 Indirizzo del servizio: <https://wes-scheda-regolamenti.onrender.com>
 
@@ -31,7 +31,8 @@ Il servizio **non conserva nulla**: nessun database, nessun file su disco. I reg
 | `backend/chat.js` | chat di risoluzione, una voce alla volta |
 | `backend/assistente.js` | assistente virtuale: domande libere sulla scheda aperta, senza modificarla |
 | `backend/firma.js` | firma HMAC con il segreto `FIRMA_SEGRETO` |
-| `frontend/index.html` | la pagina dell'app: apertura, schede, chat, file di lavoro, stampa |
+| `backend/pdf.js` | PDF di consegna schematico (PDFKit, font DejaVu Sans): intestazione, riepilogo, sezioni A-J con le voci per stato |
+| `frontend/index.html` | la pagina dell'app: apertura, schede, chat, assistente, file di lavoro, salvataggio del PDF |
 | `render.yaml` | configurazione del servizio su Render (Blueprint) |
 
 ### Perché la scheda è affidabile
@@ -130,7 +131,9 @@ La pagina è su <http://localhost:3000>.
 2. **Scheda nuova**: caricare i PDF dei regolamenti e indicare per ciascuno se è dell'ente fiera o dell'organizzatore. L'estrazione richiede alcuni minuti.
 3. Leggere le schede A-J. Con **Voci aperte** la chat propone le voci "Da verificare" e "Non specificato" una alla volta: rispondere con valore e fonte, oppure "Non applicabile" o "In attesa".
 4. **Salva file di lavoro** (servono nome PM e numero di commessa nel formato `001-2027`). Per riprendere: **Riprendi un lavoro** con quel file `.json`, eventualmente insieme a nuovi regolamenti da fondere.
-5. **Stampa / PDF** produce il PDF di consegna: "BOZZA" se ci sono voci aperte, "Versione del giorno" quando sono tutte chiuse o in attesa.
+5. **Salva PDF** (o Ctrl+P) scarica il PDF di consegna, già nominato `Fiera_commessa_consegna.pdf`: prima pagina con dati della commessa, conteggi, voci da chiudere e in attesa; poi le sezioni A-J con le voci raggruppate per stato in elenchi puntati, ciascuna con valore, fonte e pagina (le citazioni integrali restano nell'app). "BOZZA" se ci sono voci aperte, "Versione del giorno" quando sono tutte chiuse o in attesa. Servono nome PM e numero di commessa. Se qualcuno stampa dal menu del browser esce lo stesso documento schematico, con la dicitura rossa se mancano quei campi.
+
+   *Nota:* dal 26/11/2026 il PDF è generato dal servizio con la libreria PDFKit invece che con la stampa del browser: è una modifica alla decisione 8 delle specifiche, scelta dalla PM per avere un file scaricato con un clic.
 6. In qualsiasi momento, il pulsante **Assistente** in basso a destra apre una piccola chat per fare domande sulla scheda aperta ("qual è l'altezza massima per uno stand a isola?", "quali scadenze ci sono a marzo?"). L'assistente risponde solo con quello che c'è nella scheda, indica sempre lo stato e la pagina di ogni dato, non converte unità e non modifica nulla: per registrare risposte si usa **Voci aperte**. La conversazione non finisce nel file di lavoro e si azzera quando si apre un'altra scheda. Ogni domanda invia al servizio AI la scheda (senza i PDF): la prima costa circa 30.000 token di lettura, le successive sulla stessa scheda molto meno, grazie alla cache.
 
 Il PDF di consegna **non** serve a riprendere il lavoro: se viene caricato al suo posto, l'app lo respinge. La copia automatica nel browser è solo una rete di sicurezza: la copia che conta è il file di lavoro.

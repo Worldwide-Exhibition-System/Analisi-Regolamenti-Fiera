@@ -21,6 +21,7 @@ import { sigilla, firmaScheda, verificaScheda, riverifica, ErroreFileLavoro, FOR
 import { fondiVoci } from './fusione.js';
 import { rispondi, ErroreChat } from './chat.js';
 import { rispondiAssistente, ErroreAssistente } from './assistente.js';
+import { generaPdf, ErrorePdf } from './pdf.js';
 import { firma, firmaValida, ErroreFirma } from './firma.js';
 
 // ── Configurazione ────────────────────────────────────────────────────────
@@ -313,6 +314,24 @@ app.post('/api/fondi', controlliApi, (req, res, next) => {
 });
 
 // ── Chat di risoluzione ───────────────────────────────────────────────────
+// PDF di consegna: il browser manda la scheda e i dati dell'intestazione, il
+// servizio restituisce il file. Nulla resta sul server; nei log solo numeri.
+app.post('/api/pdf', controlliApi, async (req, res, next) => {
+  try {
+    const { scheda, intestazione, nomeFile } = req.body || {};
+    if (!scheda || typeof scheda !== 'object' || !Array.isArray(scheda.voci)) {
+      return res.status(400).json({ errore: 'Richiesta di PDF non valida.' });
+    }
+    const pdf = await generaPdf(scheda, intestazione && typeof intestazione === 'object' ? intestazione : {});
+    const nome = (String(nomeFile || 'scheda_consegna').replace(/[^A-Za-z0-9_-]+/g, '').slice(0, 80) || 'scheda_consegna') + '.pdf';
+    console.log(`[pdf] ${scheda.voci.length} voci · ${Math.round(pdf.length / 1024)} KB`);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"`, 'Cache-Control': 'no-store' });
+    res.send(pdf);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Assistente virtuale: domande libere sulla scheda aperta. Non modifica la
 // scheda; nei log solo numeri, mai domande, risposte o contenuti.
 app.post('/api/assistente', controlliApi, async (req, res, next) => {
@@ -374,6 +393,9 @@ app.use((err, _req, res, _next) => {
   }
   if (err instanceof ErroreChat) {
     return res.status(502).json({ errore: err.message, codice: 'chat' });
+  }
+  if (err instanceof ErrorePdf) {
+    return res.status(400).json({ errore: err.message, codice: 'pdf' });
   }
   if (err instanceof ErroreAssistente) {
     return res.status(502).json({ errore: err.message, codice: 'assistente' });
