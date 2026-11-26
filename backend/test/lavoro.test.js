@@ -87,6 +87,20 @@ test('sigillo: non vale se cambia il valore, la citazione o il PDF di origine', 
 
 // ── File di lavoro: ripresa ────────────────────────────────────────────────
 
+test('sigillo: copre il paragrafo ritrovato, che non si può cambiare a mano', () => {
+  const ind = new Map([['f1', indicizza([{ numero: 1, testo: 'Section 3 Booth heights\nThe maximum height of all booth structures is 4 meters in every hall.' }])]]);
+  const voce = sigilla(verificaVoce({
+    id: 'altezza_max', sezione: 'A', parametro: 'Altezza massima', valore: '4 m', stato: 'confermato',
+    citazioni: [{ fonte: 'f1', pagina: 1, paragrafo: 'Section 3', testo: 'The maximum height of all booth structures is 4 meters' }]
+  }, ind), fonti, SEGRETO);
+  assert.equal(voce.citazioni[0].paragrafo, 'Section 3');
+  assert.equal(sigilloValido(voce, fonti, SEGRETO), true);
+  const cambiata = { ...voce, citazioni: [{ ...voce.citazioni[0], paragrafo: 'Section 9' }] };
+  assert.equal(sigilloValido(cambiata, fonti, SEGRETO), false);
+  // le voci sigillate prima del paragrafo (senza il campo) restano valide
+  assert.equal(sigilloValido(schedaDiProva().voci[0], fonti, SEGRETO), true);
+});
+
 test('file di lavoro salvato e ricaricato: scheda identica, risposte del PM intatte', () => {
   const originale = schedaDiProva();
   const { scheda, firma, declassate } = firmaScheda(originale, SEGRETO);

@@ -100,6 +100,27 @@ export function verificaCitazione(testoCitazione, paginaIndicata, indice) {
   return { verificata: false, pagina: null, metodo: null, motivo: MOTIVO_NON_TROVATA };
 }
 
+/** Pagine prima della citazione in cui può trovarsi il titolo del paragrafo. */
+export const PAGINE_PARAGRAFO = 2;
+
+/**
+ * Riferimento del paragrafo (articolo, punto, sezione del regolamento) indicato
+ * dal modello per una citazione. Si tiene solo se compare, così com'è, nella
+ * pagina della citazione o in una delle due precedenti (il titolo può aprire
+ * il paragrafo qualche pagina prima); altrimenti si scarta. Mai inventato.
+ * @returns {string|null}
+ */
+export function verificaParagrafo(paragrafo, pagina, indice) {
+  const testo = String(paragrafo ?? '').replace(/\s+/g, ' ').trim();
+  const cercato = normalizza(testo);
+  if (!indice || cercato.length < 3 || testo.length > 120) return null;
+  for (let p = pagina; p >= Math.max(1, pagina - PAGINE_PARAGRAFO); p--) {
+    const pag = indice.pagine.get(p);
+    if (pag && (pag.testo.includes(cercato) || (pag.ocr && pag.ocr.includes(cercato)))) return testo;
+  }
+  return null;
+}
+
 /**
  * Applica la verifica a una voce e ne fissa lo stato finale.
  *
@@ -108,17 +129,19 @@ export function verificaCitazione(testoCitazione, paginaIndicata, indice) {
  * - "da_verificare" e "non_specificato" non salgono mai.
  * - Lo stato proposto dal modello è conservato in `statoProposto`.
  *
- * @param {object} voce  voce con `stato` e `citazioni: [{ fonte, pagina, testo }]`
+ * @param {object} voce  voce con `stato` e `citazioni: [{ fonte, pagina, testo, paragrafo? }]`
  * @param {Map<string, object>} indici  fonte → indice prodotto da `indicizza`
  */
 export function verificaVoce(voce, indici) {
   const citazioni = (voce.citazioni || []).map((c) => {
     const esito = verificaCitazione(c.testo, c.pagina, indici.get(c.fonte));
+    const paragrafo = esito.verificata ? verificaParagrafo(c.paragrafo, esito.pagina, indici.get(c.fonte)) : null;
     return {
       fonte: c.fonte,
       pagina: esito.verificata ? esito.pagina : c.pagina,
       paginaIndicata: c.pagina,
       testo: c.testo,
+      ...(paragrafo ? { paragrafo } : {}),
       verificata: esito.verificata,
       metodo: esito.metodo,
       ...(esito.verificata ? {} : { motivo: esito.motivo })

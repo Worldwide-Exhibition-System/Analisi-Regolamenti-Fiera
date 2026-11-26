@@ -1409,8 +1409,14 @@ dialog .riga { margin-top: 16px; }
       .filter(function (r) { if (visti[r]) return false; visti[r] = true; return true; }).join('; ');
   }
 
+  // Paragrafo del regolamento, solo se il servizio l'ha ritrovato nella pagina
+  function paragrafo(c) {
+    if (!c.paragrafo) return '';
+    return ', ' + (/^(art|par|§|sez|section|punto|chapter|cap)/i.test(c.paragrafo) ? '' : '§ ') + c.paragrafo;
+  }
+
   function origine(c) {
-    if (c.verificata === true) return '<span class="orig">' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.pagina) + ' · ' + (c.metodo === 'ocr' ? 'ritrovata con lettura ottica' : 'ritrovata nel testo del PDF') + '</span>';
+    if (c.verificata === true) return '<span class="orig">' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.pagina) + esc(paragrafo(c)) + ' · ' + (c.metodo === 'ocr' ? 'ritrovata con lettura ottica' : 'ritrovata nel testo del PDF') + '</span>';
     if (c.verificata === null) return '<span class="orig">' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.pagina) + ' · da riverificare</span>';
     var perche = c.motivo && c.motivo !== 'citazione non trovata nel documento' ? c.motivo : 'NON ritrovata nel documento';
     return '<span class="orig no">' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.paginaIndicata || c.pagina) + ' · ' + esc(perche) + '</span>';
@@ -1754,7 +1760,7 @@ dialog .riga { margin-top: 16px; }
       (v.valore ? '<p class="lab">Valore estratto</p><p>' + esc(conFonti(v.valore)) + '</p>' : '') +
       '<p class="lab">Perché è aperta</p><p>' + esc(conFonti(v.motivo) || (v.stato === 'non_specificato' ? 'Il regolamento non tratta il parametro.' : 'Passaggio da verificare.')) + '</p>' +
       ((v.citazioni || []).length ? '<p class="lab">Citazione</p>' + v.citazioni.map(function (c) {
-        return '<p class="cit">«' + esc(c.testo) + '» — ' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.pagina) + '</p>';
+        return '<p class="cit">«' + esc(c.testo) + '» — ' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.pagina) + esc(paragrafo(c)) + '</p>';
       }).join('') : '') +
       bloccoRisposta(v) + '</div>';
 
@@ -2035,13 +2041,15 @@ dialog .riga { margin-top: 16px; }
   // valori, motivi e risposte sono quelli della scheda, con fonte e pagina.
   var ORDINE_PDF = ['confermato', 'chiarito', 'da_verificare', 'in_attesa', 'non_specificato', 'non_applicabile'];
 
+  // Solo documento, pagina e paragrafo: il testo citato non va nel documento
   function riferimentoBreve(v) {
     var perFonte = {}, ordine = [];
     (v.citazioni || []).forEach(function (c) {
       if (!perFonte[c.fonte]) { perFonte[c.fonte] = []; ordine.push(c.fonte); }
-      if (perFonte[c.fonte].indexOf(String(c.pagina)) < 0) perFonte[c.fonte].push(String(c.pagina));
+      var p = 'p. ' + c.pagina + paragrafo(c);
+      if (perFonte[c.fonte].indexOf(p) < 0) perFonte[c.fonte].push(p);
     });
-    return ordine.map(function (f) { return etichettaFonte(f) + ', p. ' + perFonte[f].join(', '); }).join(' · ');
+    return ordine.map(function (f) { return etichettaFonte(f) + ', ' + perFonte[f].join('; '); }).join(' · ');
   }
   function quando(c) { return [c.da, c.il ? dataBreve(c.il) : ''].filter(Boolean).join(', '); }
 
@@ -2190,7 +2198,8 @@ dialog .riga { margin-top: 16px; }
           fonti: (s.fonti || []).map(function (f) { return { id: f.id, file: f.file, ruolo: f.ruolo, pagine: f.pagine }; }),
           voci: s.voci.map(function (v) {
             return { id: v.id, sezione: v.sezione, parametro: v.parametro, stato: v.stato, valore: v.valore, motivo: v.motivo,
-              citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina }; }), chiarimento: v.chiarimento || null };
+              // al PDF vanno solo documento, pagina e paragrafo: il testo citato no
+              citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina, paragrafo: c.paragrafo || '' }; }), chiarimento: v.chiarimento || null };
           })
         }
       };

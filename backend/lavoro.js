@@ -54,6 +54,8 @@ function datiSigillo(voce, sha) {
       sha256: sha.get(c.fonte) || null,
       pagina: Number(c.pagina),
       testo: String(c.testo ?? ''),
+      // solo se presente: i sigilli delle schede precedenti restano validi
+      ...(c.paragrafo ? { paragrafo: String(c.paragrafo) } : {}),
       verificata: c.verificata === true,
       metodo: c.metodo || null
     }))

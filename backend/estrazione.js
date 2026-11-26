@@ -31,7 +31,7 @@ L'accuratezza viene prima della completezza. Una scheda in cui metà delle voci 
 Regole di estrazione
 1. Riporta solo ciò che è scritto in modo esplicito nelle fonti. Non dedurre, non stimare, non calcolare, non convertire unità di misura, non integrare con conoscenze esterne o con prassi fieristiche generali.
 2. Per ogni valore trascrivi la citazione testuale esatta da cui lo ricavi, copiata carattere per carattere nella lingua originale del regolamento, come è stampata nella pagina: stesse parole, stessi numeri, stessa punteggiatura. Non tradurre, non correggere refusi, non riassumere, non aggiungere né togliere parole, non usare puntini di sospensione. Ogni citazione è un passaggio continuo del testo e comprende almeno la frase intera o la riga intera che contiene il dato (per esempio "Maximum height: 8ft." e non solo "8ft."): un frammento di poche parole non può essere verificato. Se ti servono passaggi non contigui, usa più citazioni, ciascuna con la sua pagina.
-3. La pagina di una citazione è il numero progressivo della pagina nel file PDF (la prima pagina del file è 1), non il numero stampato a piè di pagina.
+3. La pagina di una citazione è il numero progressivo della pagina nel file PDF (la prima pagina del file è 1), non il numero stampato a piè di pagina. Nel campo paragrafo indica l'articolo, il punto o la sezione del regolamento che contiene la citazione, copiato come è stampato (per esempio "Art. 12.3", "4.2.1", "Section 7"): solo numero e titolo breve, non il testo. Il software lo cerca nella pagina della citazione e in quelle subito prima. Se il regolamento non numera o non intitola il passaggio, lascialo vuoto: non ricostruirlo.
 4. Se non trovi una frase che contiene il dato, la voce è "non_specificato": valore vuoto e nessuna citazione.
 5. Non combinare più frasi o più articoli per derivare un valore. Se un parametro richiede di mettere insieme passaggi diversi, non risolverlo: stato "da_verificare" con i passaggi rilevanti come citazioni.
 6. Se una frase è ambigua, condizionata o parziale (vale solo in certi casi, rimanda ad altro documento, usa formule come "di norma", "salvo deroga", "where facility allows"), non trasformarla in un valore netto: stato "da_verificare" con la citazione integrale e il motivo.
@@ -150,10 +150,11 @@ export function schemaRisposta(fonti) {
               items: {
                 type: 'object',
                 additionalProperties: false,
-                required: ['fonte', 'pagina', 'testo'],
+                required: ['fonte', 'pagina', 'paragrafo', 'testo'],
                 properties: {
                   fonte: { type: 'string', enum: fonti.map((f) => f.id) },
                   pagina: { type: 'integer' },
+                  paragrafo: { type: 'string' },
                   testo: { type: 'string' }
                 }
               }
@@ -285,7 +286,7 @@ export function preparaVoci(vociModello, compito, fonti) {
       stato: STATI.includes(v.stato) ? v.stato : 'da_verificare',
       motivo: String(v.motivo || '').trim() || null,
       citazioni: v.stato === 'non_specificato' ? [] : (v.citazioni || []).map((c) => ({
-        fonte: c.fonte, pagina: c.pagina, testo: String(c.testo || '')
+        fonte: c.fonte, pagina: c.pagina, testo: String(c.testo || ''), paragrafo: String(c.paragrafo || '').trim()
       })),
       chiarimento: null,
       note: null

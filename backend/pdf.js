@@ -85,20 +85,23 @@ export function contenutoConsegna(scheda, intestazione = {}) {
   const fonti = (Array.isArray(scheda.fonti) ? scheda.fonti : []).slice(0, 30);
   const etichetta = (id) => {
     const f = fonti.find((x) => x && x.id === id);
-    if (!f) return pulito(id, 20);
-    const n = pulito(f.file || id, 200).replace(/\.pdf$/i, '').replace(/_+/g, ' ');
-    return n.length > 44 ? n.slice(0, 42) + '…' : n;
+    return f ? nomeDocumento(f.file || id) : pulito(id, 20);
   };
   const conFonti = (t) => pulito(t).replace(/\bf(\d{1,3})\b/g, (m, n) => (fonti.some((x) => x.id === 'f' + n) ? `«${etichetta('f' + n)}»` : m));
+  // Fonte di una voce: solo documento, pagina e, se ritrovato, paragrafo.
+  // Il testo citato non entra mai nel PDF (resta nella scheda dell'app).
   const riferimento = (v) => {
     const perFonte = new Map();
     for (const c of Array.isArray(v.citazioni) ? v.citazioni : []) {
       if (!c) continue;
       if (!perFonte.has(c.fonte)) perFonte.set(c.fonte, []);
-      const p = String(Number(c.pagina) || '?');
+      let par = pulito(c.paragrafo, 80);
+      // un paragrafo che ripete il nome del documento non aggiunge nulla
+      if (par && etichetta(c.fonte).toLowerCase().includes(par.toLowerCase())) par = '';
+      const p = `p. ${Number(c.pagina) || '?'}${par ? `, ${/^(art|par|§|sez|section|punto|chapter|cap)/i.test(par) ? '' : '§ '}${par}` : ''}`;
       if (!perFonte.get(c.fonte).includes(p)) perFonte.get(c.fonte).push(p);
     }
-    return [...perFonte].map(([f, pp]) => `${etichetta(f)}, p. ${pp.join(', ')}`).join(' · ');
+    return [...perFonte].map(([f, pp]) => `${etichetta(f)}, ${pp.join('; ')}`).join(' · ');
   };
   const quando = (r) => [pulito(r.da, 80), pulito(r.il ? dataBreve(r.il) : '', 30)].filter(Boolean).join(', ');
 
@@ -116,12 +119,21 @@ export function contenutoConsegna(scheda, intestazione = {}) {
     const r = v.chiarimento || {};
     const rif = riferimento(v);
     const valore = conFonti(v.valore);
+    // Righe sotto la voce, nell'ordine: risposta del PM, valore del
+    // regolamento, motivo, nota, e per ultima la fonte.
     const voce = { parametro: pulito(v.parametro, 300), valore: '', rif: '', note: [] };
+    let etichettaRif = 'Fonte';
+    const dalRegolamento = () => {
+      if (!valore) return;
+      voce.note.push({ testo: `Dal regolamento: ${valore}` });
+      voce.rif = rif;
+      etichettaRif = 'Fonte del regolamento';
+    };
     if (k === 'confermato') Object.assign(voce, { valore, rif });
     if (k === 'chiarito') {
       voce.valore = pulito(r.valore, 600);
       voce.note.push({ testo: `Chiarito dal PM · fonte: ${pulito(r.fonte, 300) || 'non indicata'}${quando(r) ? ' · ' + quando(r) : ''}` });
-      if (valore) voce.note.push({ testo: `Dal regolamento: ${valore}${rif ? ` (${rif})` : ''}` });
+      dalRegolamento();
     }
     if (k === 'da_verificare') {
       Object.assign(voce, { valore: valore || 'nessun valore certo', rif });
@@ -129,10 +141,11 @@ export function contenutoConsegna(scheda, intestazione = {}) {
     }
     if (k === 'in_attesa') {
       voce.valore = `in attesa di risposta da ${pulito(r.chi, 200) || 'non indicato'}${r.dal ? ', dal ' + pulito(r.dal, 30) : ''}`;
-      if (valore) voce.note.push({ testo: `Dal regolamento: ${valore}${rif ? ` (${rif})` : ''}` });
+      dalRegolamento();
     }
     if (k === 'non_applicabile' && quando(r)) voce.note.push({ testo: `Segnato non applicabile: ${quando(r)}` });
     if (r.nota && k !== 'non_applicabile' && k !== 'confermato') voce.note.push({ testo: `Nota: ${pulito(r.nota, 400)}` });
+    if (voce.rif) voce.note.push({ testo: `${etichettaRif}: ${voce.rif}`, fonte: true });
     return voce;
   };
 
@@ -175,6 +188,18 @@ export function contenutoConsegna(scheda, intestazione = {}) {
       };
     })
   };
+}
+
+/**
+ * Nome leggibile del documento dal nome del file: senza ".pdf", trattini bassi
+ * come spazi, caratteri codificati per il web ripristinati (%2C → ",", anche
+ * quando il "%" è andato perso nel salvataggio: "Types2C_" → "Types,").
+ */
+export function nomeDocumento(file) {
+  let n = pulito(file, 200).replace(/\.pdf$/i, '');
+  try { n = decodeURIComponent(n); } catch { /* nome con un "%" isolato: si lascia com'è */ }
+  n = n.replace(/([a-z])2C(?=_|\s|$)/g, '$1,').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  return n.length > 90 ? n.slice(0, 88) + '…' : n;
 }
 
 function dataBreve(iso) {
@@ -275,13 +300,13 @@ export async function generaPdf(scheda, intestazione) {
     doc.font('regolare').fillColor(GRIGIO).text(`  (${n})`);
     doc.moveDown(0.15);
   };
-  // Voce di elenco: pallino, parametro in grassetto, valore, riferimento, note
+  // Voce di elenco: pallino, parametro in grassetto, valore, poi le righe
+  // sotto (note e, per ultima, la fonte).
   const rientro = 11;
-  // `coda` è un testo grigio sulla stessa riga (stessa dimensione), `rif` va
-  // su una riga a sé ("Fonte: …"), le note sotto.
-  const puntoElenco = ({ testa, valore = '', coda = '', rif = '', note = [] }) => {
+  // `coda` è un testo grigio sulla stessa riga (stessa dimensione).
+  const puntoElenco = ({ testa, valore = '', coda = '', note = [] }) => {
     const w = larghezza - rientro;
-    const righeSotto = [...(rif ? [{ testo: `Fonte: ${rif}` }] : []), ...note];
+    const righeSotto = note;
     doc.font('regolare').fontSize(9.2);
     let h = doc.heightOfString(`${testa}: ${valore}${coda ? ' — ' + coda : ''}`, { width: w });
     doc.fontSize(8.3);
@@ -336,7 +361,7 @@ export async function generaPdf(scheda, intestazione) {
     if (!s.gruppi.length) doc.font('corsivo').fontSize(9).fillColor(GRIGIO).text('Nessuna prescrizione nelle fonti caricate.', sinistra, doc.y);
     for (const g of s.gruppi) {
       sottotitolo(g.stato, STATI[g.stato].nome, g.voci.length);
-      for (const v of g.voci) puntoElenco({ testa: v.parametro, valore: v.valore, rif: v.rif, note: v.note });
+      for (const v of g.voci) puntoElenco({ testa: v.parametro, valore: v.valore, note: v.note });
     }
   }
 

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import {
-  normalizza, frammenti, indicizza, verificaCitazione, verificaVoce, MOTIVO_NON_TROVATA
+  normalizza, frammenti, indicizza, verificaCitazione, verificaVoce, verificaParagrafo, MOTIVO_NON_TROVATA
 } from '../verifica.js';
 import { leggiPdf, chiudiOcr } from '../lettura.js';
 
@@ -112,6 +112,33 @@ test('voce confermata con citazione vera resta confermata', () => {
   assert.equal(v.stato, 'confermato');
   assert.equal(v.citazioni[0].verificata, true);
   assert.equal(v.citazioni[0].metodo, 'testo');
+});
+
+test('paragrafo: si tiene solo se compare nella pagina della citazione o in quelle subito prima', () => {
+  const ind = indicizza([
+    { numero: 1, testo: 'Art. 4 – Allestimenti\nRegole generali per gli stand.' },
+    { numero: 2, testo: '4.2 Altezze\nL’altezza massima degli allestimenti è di 6,00 m.' },
+    { numero: 3, testo: 'Pagina senza titoli.' },
+    { numero: 4, testo: 'Altra pagina.' },
+    { numero: 5, testo: 'Le cielinature piene sono vietate oltre i 20 mq.' }
+  ]);
+  assert.equal(verificaParagrafo('4.2 Altezze', 2, ind), '4.2 Altezze');
+  assert.equal(verificaParagrafo('Art.  4', 2, ind), 'Art. 4');
+  assert.equal(verificaParagrafo('Art. 9', 2, ind), null);
+  assert.equal(verificaParagrafo('Art. 4', 5, ind), null);
+  assert.equal(verificaParagrafo('4', 2, ind), null);
+  assert.equal(verificaParagrafo('', 2, ind), null);
+  const voce = verificaVoce({
+    id: 'altezza_max', stato: 'confermato', valore: '6,00 m',
+    citazioni: [{ fonte: 'f1', pagina: 2, paragrafo: '4.2 Altezze', testo: 'L’altezza massima degli allestimenti è di 6,00 m.' }]
+  }, new Map([['f1', ind]]));
+  assert.equal(voce.citazioni[0].paragrafo, '4.2 Altezze');
+  const inventato = verificaVoce({
+    id: 'altezza_max', stato: 'confermato', valore: '6,00 m',
+    citazioni: [{ fonte: 'f1', pagina: 2, paragrafo: 'Art. 7.1', testo: 'L’altezza massima degli allestimenti è di 6,00 m.' }]
+  }, new Map([['f1', ind]]));
+  assert.equal(inventato.stato, 'confermato');
+  assert.ok(!('paragrafo' in inventato.citazioni[0]));
 });
 
 test('voce confermata con una citazione su due non trovata scende a da_verificare', () => {
