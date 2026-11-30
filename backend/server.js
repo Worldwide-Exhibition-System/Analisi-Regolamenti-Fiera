@@ -21,7 +21,7 @@ import { sigilla, firmaScheda, verificaScheda, riverifica, ErroreFileLavoro, FOR
 import { fondiVoci } from './fusione.js';
 import { rispondi, ErroreChat } from './chat.js';
 import { rispondiAssistente, ErroreAssistente } from './assistente.js';
-import { generaPdf, ErrorePdf } from './pdf.js';
+import { generaWord, ErroreConsegna } from './consegna.js';
 import { firma, firmaValida, ErroreFirma } from './firma.js';
 
 // ── Configurazione ────────────────────────────────────────────────────────
@@ -313,20 +313,25 @@ app.post('/api/fondi', controlliApi, (req, res, next) => {
   }
 });
 
-// ── Chat di risoluzione ───────────────────────────────────────────────────
-// PDF di consegna: il browser manda la scheda e i dati dell'intestazione, il
-// servizio restituisce il file. Nulla resta sul server; nei log solo numeri.
-app.post('/api/pdf', controlliApi, async (req, res, next) => {
+// ── Documento di consegna ─────────────────────────────────────────────────
+// Documento di consegna in Word: il browser manda la scheda e i dati
+// dell'intestazione, il servizio restituisce il file. Nulla resta sul server;
+// nei log solo numeri.
+app.post('/api/word', controlliApi, (req, res, next) => {
   try {
     const { scheda, intestazione, nomeFile } = req.body || {};
     if (!scheda || typeof scheda !== 'object' || !Array.isArray(scheda.voci)) {
-      return res.status(400).json({ errore: 'Richiesta di PDF non valida.' });
+      return res.status(400).json({ errore: 'Richiesta di documento di consegna non valida.' });
     }
-    const pdf = await generaPdf(scheda, intestazione && typeof intestazione === 'object' ? intestazione : {});
-    const nome = (String(nomeFile || 'scheda_consegna').replace(/[^A-Za-z0-9_-]+/g, '').slice(0, 80) || 'scheda_consegna') + '.pdf';
-    console.log(`[pdf] ${scheda.voci.length} voci · ${Math.round(pdf.length / 1024)} KB`);
-    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"`, 'Cache-Control': 'no-store' });
-    res.send(pdf);
+    const docx = generaWord(scheda, intestazione && typeof intestazione === 'object' ? intestazione : {});
+    const nome = (String(nomeFile || 'scheda_consegna').replace(/[^A-Za-z0-9_-]+/g, '').slice(0, 80) || 'scheda_consegna') + '.docx';
+    console.log(`[word] ${scheda.voci.length} voci · ${Math.round(docx.length / 1024)} KB`);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="${nome}"`,
+      'Cache-Control': 'no-store'
+    });
+    res.send(docx);
   } catch (err) {
     next(err);
   }
@@ -394,8 +399,8 @@ app.use((err, _req, res, _next) => {
   if (err instanceof ErroreChat) {
     return res.status(502).json({ errore: err.message, codice: 'chat' });
   }
-  if (err instanceof ErrorePdf) {
-    return res.status(400).json({ errore: err.message, codice: 'pdf' });
+  if (err instanceof ErroreConsegna) {
+    return res.status(400).json({ errore: err.message, codice: 'consegna' });
   }
   if (err instanceof ErroreAssistente) {
     return res.status(502).json({ errore: err.message, codice: 'assistente' });

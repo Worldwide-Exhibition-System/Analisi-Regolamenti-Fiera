@@ -1,14 +1,13 @@
-// Test del PDF di consegna generato dal servizio: contenuto schematico,
-// caratteri, dicitura rossa e riconoscimento come PDF di consegna.
+// Test del documento di consegna in Word generato dal servizio: contenuto
+// schematico, riepilogo con i soli conteggi, dicitura rossa, file .docx
+// leggibile.
 
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { inflateRawSync } from 'node:zlib';
 
-import { generaPdf, contenutoConsegna, nomeDocumento, ErrorePdf } from '../pdf.js';
-import { leggiPdf, chiudiOcr, ErroreLettura } from '../lettura.js';
-
-after(() => chiudiOcr());
+import { generaWord, contenutoConsegna, nomeDocumento, eAperta, ErroreConsegna } from '../consegna.js';
+import { crc32 } from '../docx.js';
 
 const scheda = {
   fiera: { nome: 'Fiera di prova', date: '3-7 maggio 2027' },
@@ -35,24 +34,51 @@ const scheda = {
 };
 const intestazione = { commessa: '001-2027', pm: 'Nome PM', ultimoIntervento: '12/11/2026 10:00, Nome PM', data: '26/11/2026' };
 
-async function testoPdf(buf) {
-  const pdf = await getDocument({ data: new Uint8Array(buf) }).promise;
-  let t = '';
-  for (let n = 1; n <= pdf.numPages; n++) {
-    const p = await pdf.getPage(n);
-    t += (await p.getTextContent()).items.map((i) => i.str).join(' ') + '\n';
+// Lettura minima di un archivio zip: nome → contenuto
+function leggiZip(buf) {
+  const fine = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(fine >= 0, 'archivio zip senza indice finale');
+  const n = buf.readUInt16LE(fine + 10);
+  let p = buf.readUInt32LE(fine + 16);
+  const file = new Map();
+  for (let i = 0; i < n; i++) {
+    assert.equal(buf.readUInt32LE(p), 0x02014b50);
+    const crc = buf.readUInt32LE(p + 16);
+    const compressi = buf.readUInt32LE(p + 20);
+    const lunghezzaNome = buf.readUInt16LE(p + 28);
+    const extra = buf.readUInt16LE(p + 30);
+    const commento = buf.readUInt16LE(p + 32);
+    const locale = buf.readUInt32LE(p + 42);
+    const nome = buf.subarray(p + 46, p + 46 + lunghezzaNome).toString('utf8');
+    const inizio = locale + 30 + buf.readUInt16LE(locale + 26) + buf.readUInt16LE(locale + 28);
+    const dati = inflateRawSync(buf.subarray(inizio, inizio + compressi));
+    assert.equal(crc32(dati), crc, `CRC errato per ${nome}`);
+    file.set(nome, dati.toString('utf8'));
+    p += 46 + lunghezzaNome + extra + commento;
   }
-  return t.replace(/\s+/g, ' ');
+  return file;
 }
 
-test('contenuto: bozza, conteggi, voci da chiudere e in attesa', () => {
+const testoXml = (x) => [...x.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(' ')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+
+test('contenuto: bozza, conteggi con "Chiarito dal PM", niente elenchi nel riepilogo', () => {
   const d = contenutoConsegna(scheda, intestazione);
   assert.equal(d.versione.bozza, true);
   assert.match(d.versione.dettaglio, /2 voci ancora aperte · salvata il 26\/11\/2026/);
   assert.deepEqual(d.conteggi, { confermato: 2, chiarito: 1, da_verificare: 1, in_attesa: 1, non_specificato: 1, non_applicabile: 1 });
-  assert.deepEqual(d.daChiudere.map((v) => v.parametro), ['Altezza massima stand in linea', 'Soglia per sprinkler']);
-  assert.equal(d.inAttesa[0].motivo, 'da ufficio tecnico, dal 13/11/2026');
+  assert.ok(!('daChiudere' in d) && !('inAttesa' in d), 'il riepilogo porta solo i conteggi');
   assert.equal(d.mancanti, false);
+});
+
+test('chiarito dal PM: stato a parte, valore del PM con la sua fonte', () => {
+  const v = scheda.voci.find((x) => x.id === 'appendimenti_portata_punto');
+  assert.equal(eAperta(v), false);
+  assert.equal(eAperta(scheda.voci.find((x) => x.id === 'sprinkler_soglia')), true);
+  const d = contenutoConsegna(scheda, intestazione).sezioni.find((s) => s.lettera === 'D');
+  assert.equal(d.gruppi[0].stato, 'chiarito');
+  assert.equal(d.gruppi[0].voci[0].valore, '250 kg');
+  assert.deepEqual(d.gruppi[0].voci[0].note.map((n) => n.testo), ['Chiarito dal PM · fonte: mail dell\'ente del 12/11 · Nome PM, 12/11/2026 11:00']);
 });
 
 test('contenuto: gruppi per stato nelle sezioni, fonti con pagine, nessuna voce fuori sezione', () => {
@@ -72,7 +98,7 @@ test('fonte: nome del documento leggibile, senza codifiche del nome del file', (
   assert.equal(nomeDocumento('Regolamento 100%.pdf'), 'Regolamento 100%');
 });
 
-test('contenuto: la risposta del PM porta il valore del regolamento e, per ultima, la sua fonte', () => {
+test('contenuto: la voce in attesa porta il valore del regolamento e, per ultima, la sua fonte', () => {
   const d = contenutoConsegna(scheda, intestazione).sezioni.find((s) => s.lettera === 'J');
   assert.deepEqual(d.gruppi[0].voci[0].note.map((n) => n.testo), ['Dal regolamento: 9-18', 'Fonte del regolamento: Regolamento tecnico, p. 11']);
 });
@@ -97,31 +123,38 @@ test('contenuto: nome PM mancante o commessa nel formato sbagliato accendono la 
   assert.equal(contenutoConsegna(scheda, { ...intestazione, commessa: '1-27' }).mancanti, true);
 });
 
-test('scheda non valida: errore esplicito', async () => {
-  assert.throws(() => contenutoConsegna(null), ErrorePdf);
-  await assert.rejects(generaPdf({ voci: 'no' }, intestazione), ErrorePdf);
+test('scheda non valida: errore esplicito', () => {
+  assert.throws(() => contenutoConsegna(null), ErroreConsegna);
+  assert.throws(() => generaWord({ voci: 'no' }, intestazione), ErroreConsegna);
 });
 
-test('PDF: file valido, testo schematico, caratteri speciali conservati', async () => {
-  const buf = await generaPdf(scheda, intestazione);
-  assert.equal(buf.subarray(0, 5).toString('latin1'), '%PDF-');
-  const t = await testoPdf(buf);
+test('Word: archivio .docx completo, testo schematico, caratteri speciali conservati', () => {
+  const buf = generaWord(scheda, intestazione);
+  assert.equal(buf.subarray(0, 2).toString('latin1'), 'PK');
+  const file = leggiZip(buf);
+  for (const parte of ['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/footer1.xml', 'word/_rels/document.xml.rels', 'docProps/core.xml']) {
+    assert.ok(file.has(parte), `manca la parte ${parte}`);
+  }
+  const t = testoXml(file.get('word/document.xml'));
   for (const atteso of [
-    'WES · Scheda prescrizioni tecniche · Documento di consegna', 'BOZZA', 'RIEPILOGO', 'Da chiudere',
-    'ALTEZZE PER TIPO DI STAND', 'Max 6 m per stand ≥800sf', 'Fonte: Regolamento tecnico, p. 2, Art. 4.2; p. 3',
-    'Größe «Bauhöhe»', 'Chiarito dal PM · fonte: mail dell\'ente del 12/11', 'in attesa di risposta da ufficio tecnico',
-    'pagina 1 di'
-  ]) assert.ok(t.includes(atteso), `manca nel PDF: ${atteso}`);
-  assert.ok(!t.includes('Nome PM e numero di commessa mancanti'));
-  assert.ok(!t.includes('maximale Bauhöhe'), 'il testo citato non deve comparire nel PDF');
+    'WES · Scheda prescrizioni tecniche · Documento di consegna', 'Bozza', 'Riepilogo', 'Confermato: 2', 'Chiarito dal PM: 1',
+    'Altezze per tipo di stand', 'Max 6 m per stand ≥800sf', 'Fonte: Regolamento tecnico, p. 2, Art. 4.2; p. 3',
+    'Größe «Bauhöhe»', '250 kg', 'Chiarito dal PM · fonte: mail dell\'ente del 12/11', 'in attesa di risposta da ufficio tecnico'
+  ]) assert.ok(t.replace(/ +/g, ' ').toLowerCase().includes(atteso.toLowerCase()), `manca nel Word: ${atteso}`);
+  for (const assente of ['Nome PM e numero di commessa mancanti', 'maximale Bauhöhe', 'Commenti del PM', 'Da chiudere', 'In attesa di risposta (']) {
+    assert.ok(!t.includes(assente), `non deve comparire nel Word: ${assente}`);
+  }
+  assert.match(testoXml(file.get('word/footer1.xml')), /pagina 1 di 1/);
+  assert.match(file.get('word/footer1.xml'), /<w:instrText xml:space="preserve"> PAGE <\/w:instrText>/);
 });
 
-test('PDF: con i campi mancanti porta la dicitura rossa', async () => {
-  const t = await testoPdf(await generaPdf(scheda, { ...intestazione, commessa: '' }));
+test('Word: nessuna casella colorata sotto le voci', () => {
+  const x = leggiZip(generaWord(scheda, intestazione)).get('word/document.xml');
+  assert.ok(!x.includes('w:fill='), 'il documento non ha celle con sfondo');
+  assert.equal(x.split('<w:tbl>').length - 1, 2, 'solo le tabelle dei dati e dei conteggi');
+});
+
+test('Word: con i campi mancanti porta la dicitura rossa', () => {
+  const t = testoXml(leggiZip(generaWord(scheda, { ...intestazione, commessa: '' })).get('word/document.xml'));
   assert.ok(t.includes('Nome PM e numero di commessa mancanti'));
-});
-
-test('PDF: ricaricato nell\'app viene riconosciuto come PDF di consegna e respinto', async () => {
-  const buf = await generaPdf(scheda, intestazione);
-  await assert.rejects(leggiPdf(buf), (err) => err instanceof ErroreLettura && err.codice === 'pdf_consegna');
 });

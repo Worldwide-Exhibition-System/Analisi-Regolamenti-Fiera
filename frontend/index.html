@@ -618,7 +618,7 @@ dialog .riga { margin-top: 16px; }
 
       <form class="pannello" id="form-ripresa">
         <h2>Riprendi un lavoro</h2>
-        <p>Carica il file di lavoro (.json) salvato in precedenza. Per riprendere serve quel file, non il PDF di consegna.</p>
+        <p>Carica il file di lavoro (.json) salvato in precedenza. Per riprendere serve quel file, non il documento di consegna.</p>
         <label class="campo">File di lavoro (.json)
           <input type="file" id="json-ripresa" accept=".json,application/json">
         </label>
@@ -674,7 +674,7 @@ dialog .riga { margin-top: 16px; }
       <div class="tools">
         <button type="button" class="btn primary" id="apri-chat">Voci aperte</button>
         <button type="button" class="btn" id="salva">Salva file di lavoro</button>
-        <button type="button" class="btn" id="stampa" title="Salva la scheda come PDF di consegna">Salva PDF</button>
+        <button type="button" class="btn" id="salva-word" title="Scarica il documento di consegna in Word">Salva Word</button>
         <span class="indicatore" id="indicatore" aria-live="polite"></span>
         <button type="button" class="btn" id="aggiungi">Aggiungi o ricarica regolamenti</button>
         <button type="button" class="btn" id="tema" title="Tema chiaro o scuro">Tema: automatico</button>
@@ -739,6 +739,18 @@ dialog .riga { margin-top: 16px; }
   </div>
 </dialog>
 
+<!-- Conferme e avvisi dentro la pagina: le finestre native del browser
+     (confirm, alert) possono essere bloccate, e allora il pulsante sembra
+     non fare nulla. -->
+<dialog id="dialogo-messaggio" aria-labelledby="messaggio-t" aria-describedby="messaggio-p">
+  <h2 id="messaggio-t"></h2>
+  <p id="messaggio-p"></p>
+  <div class="riga">
+    <button type="button" class="btn primary" value="si" id="messaggio-si"></button>
+    <button type="button" class="btn" value="no" id="messaggio-no"></button>
+  </div>
+</dialog>
+
 <dialog id="dialogo-regolamenti" aria-labelledby="regolamenti-t">
   <h2 id="regolamenti-t">Aggiungi o ricarica regolamenti</h2>
   <p>Un PDF già presente nella scheda ripete la verifica delle citazioni. Un PDF nuovo viene estratto e fuso con la scheda: le risposte già date non si toccano.</p>
@@ -750,7 +762,7 @@ dialog .riga { margin-top: 16px; }
   </div>
 </dialog>
 
-<!-- ═══ PDF di consegna: documento schematico, visibile solo nel salvataggio ═ -->
+<!-- ═══ Stampa del browser: documento schematico, visibile solo in stampa ═══ -->
 <div id="documento-pdf" class="documento-pdf" aria-hidden="true"></div>
 
 <script>
@@ -928,19 +940,52 @@ dialog .riga { margin-top: 16px; }
     });
   }
 
+  // Conferma o avviso dentro la pagina, al posto di confirm() e alert() del
+  // browser, che possono essere bloccati (il clic sembrerebbe senza effetto).
+  // Con `no` vuoto è un semplice avviso con il solo pulsante "OK".
+  // Restituisce una promessa: true se il PM sceglie il pulsante principale.
+  function finestra(o) {
+    var d = $('dialogo-messaggio');
+    $('messaggio-t').textContent = o.titolo || '';
+    $('messaggio-p').textContent = o.testo || '';
+    $('messaggio-si').textContent = o.si || 'OK';
+    $('messaggio-no').textContent = o.no || '';
+    $('messaggio-no').hidden = !o.no;
+    return new Promise(function (risolvi) {
+      function fine(valore) {
+        d.removeEventListener('click', scelta);
+        d.removeEventListener('cancel', annulla);
+        if (d.open) d.close();
+        risolvi(valore);
+      }
+      function scelta(e) {
+        var b = e.target.closest('button[value]');
+        if (b) fine(b.value === 'si');
+      }
+      function annulla(e) { e.preventDefault(); fine(false); }
+      d.addEventListener('click', scelta);
+      d.addEventListener('cancel', annulla);
+      if (d.open) d.close();
+      d.showModal();
+      (o.no ? $('messaggio-no') : $('messaggio-si')).focus();
+    });
+  }
+
   // ── Campi obbligatori e file di lavoro ───────────────────────────────────
   function controllaObbligatori(azione) {
     var pm = $('campo-pm').value.trim();
     var commessa = $('campo-commessa').value.trim();
     if (!pm) {
-      alert('Per ' + azione + ' serve il nome del PM. Compila il campo "Nome PM".');
-      $('campo-pm').focus();
+      finestra({ titolo: 'Manca il nome del PM', testo: 'Per ' + azione + ' serve il nome del PM. Compila il campo "Nome PM".' })
+        .then(function () { $('campo-pm').focus(); });
       return false;
     }
     if (!FORMATO_COMMESSA.test(commessa)) {
-      alert((commessa ? 'Il numero di commessa "' + commessa + '" non ha il formato corretto. ' : 'Per ' + azione + ' serve il numero di commessa. ') +
-        'Compila il campo "Numero commessa" con tre cifre, trattino e anno a quattro cifre, per esempio 001-2027.');
-      $('campo-commessa').focus();
+      finestra({
+        titolo: commessa ? 'Numero di commessa non valido' : 'Manca il numero di commessa',
+        testo: (commessa ? 'Il numero di commessa "' + commessa + '" non ha il formato corretto. ' : 'Per ' + azione + ' serve il numero di commessa. ') +
+          'Compila il campo "Numero commessa" con tre cifre, trattino e anno a quattro cifre, per esempio 001-2027.'
+      }).then(function () { $('campo-commessa').focus(); });
       return false;
     }
     return true;
@@ -978,7 +1023,7 @@ dialog .riga { margin-top: 16px; }
       disegnaScheda();
       return true;
     } catch (err) {
-      alert('Il file di lavoro non è stato salvato: ' + err.message);
+      finestra({ titolo: 'File di lavoro non salvato', testo: 'Il file di lavoro non è stato salvato: ' + err.message });
       return false;
     } finally {
       bottone.disabled = false;
@@ -1040,8 +1085,8 @@ dialog .riga { margin-top: 16px; }
   $('json-ripresa').addEventListener('change', function () {
     avviso($('avviso-apertura'), '');
     var f = this.files[0];
-    if (f && /\.pdf$/i.test(f.name)) {
-      avviso($('avviso-apertura'), 'Questo è il PDF di consegna. Per riprendere il lavoro carica il file di lavoro (.json)');
+    if (f && /\.(pdf|docx?)$/i.test(f.name)) {
+      avviso($('avviso-apertura'), 'Questo è il documento di consegna. Per riprendere il lavoro carica il file di lavoro (.json)');
       this.value = '';
     }
     if (f) svegliaServizio();
@@ -1082,8 +1127,8 @@ dialog .riga { margin-top: 16px; }
       '. Vale solo su questo computer e questo browser: la copia che conta è il file di lavoro.';
     $('recupero').hidden = false;
   }
-  $('scarta-recupero').addEventListener('click', function () {
-    if (!confirm('Eliminare la copia automatica salvata in questo browser?')) return;
+  $('scarta-recupero').addEventListener('click', async function () {
+    if (!await finestra({ titolo: 'Scartare la copia?', testo: 'Eliminare la copia automatica salvata in questo browser? Il file di lavoro, se l\'hai salvato, non viene toccato.', si: 'Elimina la copia', no: 'Annulla' })) return;
     scriviLocale(CHIAVE_AUTO, null);
     mostraRecupero();
   });
@@ -1265,7 +1310,7 @@ dialog .riga { margin-top: 16px; }
   async function riprendi(nome, fileJson, pdf) {
     try {
       var testo = await leggiTesto(fileJson);
-      if (/^%PDF-/.test(testo)) throw new Error('Questo è il PDF di consegna. Per riprendere il lavoro carica il file di lavoro (.json)');
+      if (/^(%PDF-|PK)/.test(testo)) throw new Error('Questo è il documento di consegna. Per riprendere il lavoro carica il file di lavoro (.json)');
       var dati;
       try { dati = JSON.parse(testo); } catch (e) { throw new Error('Il file non è un file di lavoro valido (JSON non leggibile).'); }
       var scheda = dati && dati.scheda && Array.isArray(dati.scheda.voci) ? dati.scheda : dati;
@@ -1641,13 +1686,20 @@ dialog .riga { margin-top: 16px; }
     if (b) applicaFiltro(b.getAttribute('data-filter'));
   });
 
-  $('cards').addEventListener('click', function (e) {
+  $('cards').addEventListener('click', async function (e) {
     var r = e.target.closest('[data-rispondi]');
     if (r) { apriChat(r.getAttribute('data-rispondi')); return; }
     var a = e.target.closest('[data-annulla]');
     if (a) {
       var v = voce(a.getAttribute('data-annulla'));
-      if (!v || !confirm('Annullare la risposta registrata per «' + v.parametro + '»? La voce torna aperta.')) return;
+      if (!v || !v.chiarimento) return;
+      var ok = await finestra({
+        titolo: 'Annullare la risposta?',
+        testo: 'Annullare la risposta registrata per «' + v.parametro + '»? La voce torna aperta.',
+        si: 'Annulla la risposta',
+        no: 'Lascia com\'è'
+      });
+      if (!ok) return;
       registraInChat(v.id, 'sistema', 'Risposta annullata da ' + stato.utente + '.');
       v.chiarimento = null;
       segnaModifica();
@@ -1747,7 +1799,7 @@ dialog .riga { margin-top: 16px; }
     var v = chat.id ? voce(chat.id) : null;
     if (!v) {
       $('chat-posizione').textContent = '';
-      corpo.innerHTML = '<div class="msg assistente">Nessuna voce aperta. Puoi salvare il file di lavoro; il PDF di consegna arriva con la fase successiva.</div>';
+      corpo.innerHTML = '<div class="msg assistente">Nessuna voce aperta. Puoi salvare il file di lavoro e scaricare il documento di consegna con "Salva Word".</div>';
       return;
     }
     var pos = elenco.map(function (x) { return x.id; }).indexOf(v.id);
@@ -2000,10 +2052,11 @@ dialog .riga { margin-top: 16px; }
     spostati(1);
   }
 
-  // ── PDF di consegna ──────────────────────────────────────────────────────
-  // Il PDF si ottiene con la stampa del browser, senza librerie. La dicitura
-  // in testa alla prima pagina è fissa: il servizio la usa per riconoscere il
-  // PDF di consegna se viene ricaricato al posto del file di lavoro.
+  // ── Documento di consegna ────────────────────────────────────────────────
+  // Il documento di consegna è il Word generato dal servizio ("Salva Word").
+  // La stampa avviata dal browser produce una versione schematica dello
+  // stesso contenuto (qui sotto). La dicitura in testa è fissa: il servizio la
+  // usa per riconoscere un PDF di consegna caricato come regolamento.
   var DICITURA_CONSEGNA = 'WES · Scheda prescrizioni tecniche · Documento di consegna';
 
   function campiMancanti() {
@@ -2013,7 +2066,7 @@ dialog .riga { margin-top: 16px; }
   function intestazioneConsegna() {
     var s = stato.scheda;
     var c = conteggi(s.voci);
-    var aperte = c.da_verificare + c.non_specificato;
+    var aperte = s.voci.filter(eAperta).length;
     var oggi = new Date().toLocaleDateString('it-IT');
     var righe = [
       ['Fiera', (s.fiera && s.fiera.nome) || ''],
@@ -2036,10 +2089,11 @@ dialog .riga { margin-top: 16px; }
       }).join('') + '</ul>';
   }
 
-  // Documento schematico del PDF: intestazione, riepilogo, poi le sezioni A-J
-  // con le voci raggruppate per stato in elenchi puntati. Nessun dato nuovo:
-  // valori, motivi e risposte sono quelli della scheda, con fonte e pagina.
-  var ORDINE_PDF = ['confermato', 'chiarito', 'da_verificare', 'in_attesa', 'non_specificato', 'non_applicabile'];
+  // Documento schematico per la stampa del browser: intestazione, riepilogo
+  // con i soli conteggi, poi le sezioni A-J con le voci raggruppate per stato
+  // in elenchi puntati. Nessun dato nuovo: valori, motivi e risposte sono
+  // quelli della scheda, con fonte e pagina.
+  var ORDINE_PDF = ORDINE_FILTRI;
 
   // Solo documento, pagina e paragrafo: il testo citato non va nel documento
   function riferimentoBreve(v) {
@@ -2081,7 +2135,7 @@ dialog .riga { margin-top: 16px; }
   function documentoConsegna() {
     var s = stato.scheda;
     var c = conteggi(s.voci);
-    var aperte = c.da_verificare + c.non_specificato;
+    var aperte = s.voci.filter(eAperta).length;
     var oggi = new Date().toLocaleDateString('it-IT');
     var nomeFiera = (s.fiera && s.fiera.nome) || 'Fiera';
     var html = '<div class="doc">' +
@@ -2103,23 +2157,10 @@ dialog .riga { margin-top: 16px; }
       return '<li>' + esc((RUOLI[f.ruolo] || 'Fonte') + ': ' + f.file + ' (' + f.pagine + ' pp.)') + '</li>';
     }).join('') + '</ul></td></tr></tbody></table>';
 
-    // Riepilogo: conteggi, poi cosa resta da chiudere e cosa è in attesa
-    var daChiudere = s.voci.filter(eAperta);
-    var inAttesa = s.voci.filter(function (v) { return statoEffettivo(v) === 'in_attesa'; });
+    // Riepilogo: solo i conteggi per stato
     html += '<h2>Riepilogo</h2><ul class="conteggi">' + ORDINE_PDF.map(function (k) {
       return '<li><span class="gl ' + STATI[k].k + '"></span>' + STATI[k].nome + ': <b>' + c[k] + '</b></li>';
     }).join('') + '</ul>';
-    html += '<h3><span class="gl chk"></span>Da chiudere <span class="n">(' + daChiudere.length + ')</span></h3>' +
-      (daChiudere.length ? '<ul>' + daChiudere.map(function (v) {
-        return '<li>' + esc(v.sezione) + ' · <b>' + esc(v.parametro) + '</b>' + (statoEffettivo(v) === 'non_specificato' ? ' <span class="rif">— non trattato dalle fonti</span>' : (v.motivo ? ' <span class="rif">— ' + esc(conFonti(v.motivo)) + '</span>' : '')) + '</li>';
-      }).join('') + '</ul>' : '<p class="vuota">Nessuna voce da chiudere.</p>');
-    if (inAttesa.length) {
-      html += '<h3><span class="gl att"></span>In attesa di risposta <span class="n">(' + inAttesa.length + ')</span></h3><ul>' + inAttesa.map(function (v) {
-        var r = v.chiarimento || {};
-        return '<li>' + esc(v.sezione) + ' · <b>' + esc(v.parametro) + '</b> <span class="rif">— da ' + esc(r.chi || 'non indicato') + (r.dal ? ', dal ' + esc(r.dal) : '') + '</span></li>';
-      }).join('') + '</ul>';
-    }
-    html += '<p class="legenda">Confermato: la citazione contiene il dato ed è stata ritrovata dal software nel PDF. Chiarito dal PM: valore fornito dal PM con la sua fonte, non dal regolamento. Da verificare: passaggio ambiguo, condizionato o con citazione non ritrovata. Non specificato: le fonti caricate non trattano il parametro. Valori e citazioni nella forma del regolamento, senza conversioni.</p>';
 
     // Sezioni A-J, voci raggruppate per stato
     stato.config.sezioni.forEach(function (sez) {
@@ -2168,19 +2209,19 @@ dialog .riga { margin-top: 16px; }
     primaDellaStampa = null;
   });
 
-  // "Salva PDF" (e Ctrl+P): l'app controlla i campi obbligatori, il servizio
-  // genera il file e la pagina lo scarica. La stampa avviata dal menu del
-  // browser, che non si può bloccare, produce lo stesso documento schematico
-  // (sopra) con la dicitura rossa se i campi mancano.
-  var pdfInCorso = false;
-  async function stampa() {
-    if (!stato.scheda || pdfInCorso) return;
-    if (!controllaObbligatori('salvare il PDF')) return;
+  // "Salva Word": l'app controlla i campi obbligatori, il servizio genera il
+  // documento di consegna (.docx) e la pagina lo scarica. La stampa del browser
+  // (Ctrl+P o menu) produce il documento schematico qui sopra, con la
+  // dicitura rossa se i campi mancano.
+  var wordInCorso = false;
+  async function salvaWord() {
+    if (!stato.scheda || wordInCorso) return;
+    if (!controllaObbligatori('salvare il documento Word')) return;
     var s = stato.scheda;
-    var bottone = $('stampa');
-    pdfInCorso = true;
+    var bottone = $('salva-word');
+    wordInCorso = true;
     bottone.disabled = true;
-    bottone.textContent = 'Preparazione del PDF…';
+    bottone.textContent = 'Preparazione del Word…';
     try {
       var intestazioni = { 'Content-Type': 'application/json' };
       var codice = leggiLocale(CHIAVE_CODICE);
@@ -2198,14 +2239,14 @@ dialog .riga { margin-top: 16px; }
           fonti: (s.fonti || []).map(function (f) { return { id: f.id, file: f.file, ruolo: f.ruolo, pagine: f.pagine }; }),
           voci: s.voci.map(function (v) {
             return { id: v.id, sezione: v.sezione, parametro: v.parametro, stato: v.stato, valore: v.valore, motivo: v.motivo,
-              // al PDF vanno solo documento, pagina e paragrafo: il testo citato no
+              // al documento vanno solo documento, pagina e paragrafo: il testo citato no
               citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina, paragrafo: c.paragrafo || '' }; }), chiarimento: v.chiarimento || null };
           })
         }
       };
       var risposta;
       try {
-        risposta = await fetch(endpoint() + '/api/pdf', { method: 'POST', headers: intestazioni, body: JSON.stringify(corpo) });
+        risposta = await fetch(endpoint() + '/api/word', { method: 'POST', headers: intestazioni, body: JSON.stringify(corpo) });
       } catch (e) {
         throw new Error('Il servizio non risponde. Controlla la connessione e riprova.');
       }
@@ -2219,26 +2260,20 @@ dialog .riga { margin-top: 16px; }
       var url = URL.createObjectURL(await risposta.blob());
       var a = document.createElement('a');
       a.href = url;
-      a.download = corpo.nomeFile + '.pdf';
+      a.download = corpo.nomeFile + '.docx';
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     } catch (err) {
-      alert('Non è stato possibile creare il PDF. ' + err.message);
+      finestra({ titolo: 'Documento Word non creato', testo: 'Non è stato possibile creare il documento Word. ' + err.message });
     } finally {
-      pdfInCorso = false;
+      wordInCorso = false;
       bottone.disabled = false;
-      bottone.textContent = 'Salva PDF';
+      bottone.textContent = 'Salva Word';
     }
   }
-  $('stampa').addEventListener('click', stampa);
-  document.addEventListener('keydown', function (e) {
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'p' || e.key === 'P') && stato.scheda && !$('vista').hidden) {
-      e.preventDefault();
-      stampa();
-    }
-  });
+  $('salva-word').addEventListener('click', salvaWord);
 
   // ── Tema chiaro / scuro ──────────────────────────────────────────────────
   var TEMI = ['auto', 'light', 'dark'];
