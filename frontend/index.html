@@ -184,6 +184,21 @@ h1 span { font-weight: 700; color: var(--muted); }
 .filters button b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .filters button[aria-pressed="true"], .btn.primary { background: var(--btn-on); color: var(--btn-on-fg); border-color: var(--btn-on); }
 .filters button[aria-pressed="true"] b { color: inherit; opacity: .8; }
+/* Filtri per stato colorati come i bollini di stato; quello scelto ha un
+   anello, gli altri si attenuano. "Tutte" resta neutro. */
+.filters button[data-filter="ok"] { --f-bg: var(--ok-bg); --f-fg: var(--ok-fg); }
+.filters button[data-filter="pm"] { --f-bg: var(--pm-bg); --f-fg: var(--pm-fg); }
+.filters button[data-filter="chk"] { --f-bg: var(--warn-bg); --f-fg: var(--warn-fg); }
+.filters button[data-filter="att"] { --f-bg: var(--att-bg); --f-fg: var(--att-fg); }
+.filters button[data-filter="na"] { --f-bg: var(--na-bg); --f-fg: var(--na-fg); }
+.filters button[data-filter="nap"] { --f-bg: var(--nap-bg); --f-fg: var(--nap-fg); }
+.filters button:not([data-filter="all"]),
+.filters button:not([data-filter="all"])[aria-pressed="true"] { background: var(--f-bg); color: var(--f-fg); border-color: var(--f-bg); font-weight: 700; }
+.filters button:not([data-filter="all"]) b { color: inherit; font-weight: 800; }
+.filters button:not([data-filter="all"]) .gl { background: currentColor; border-color: currentColor; }
+.filters button[data-filter="na"] .gl { background: none; }
+.filters button:not([data-filter="all"])[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--f-bg); }
+.filters:has(button:not([data-filter="all"])[aria-pressed="true"]) button:not([data-filter="all"])[aria-pressed="false"] { opacity: .5; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .filters button:focus-visible, .nav-l:focus-visible, summary:focus-visible, .btn:focus-visible, a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -230,13 +245,14 @@ h1 span { font-weight: 700; color: var(--muted); }
   scroll-margin-top: 90px;
 }
 .tile.wide { grid-column: 1 / -1; }
-.tile[data-st="ok"] { background: var(--tile-ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
-.tile[data-st="chk"] { background: color-mix(in srgb, var(--warn-bg) 26%, var(--tile-ok)); border: 2px solid var(--warn-bg); padding: 13px 14px 12px; }
-.tile[data-st="na"] {
-  background-color: color-mix(in srgb, var(--na-bg) 20%, var(--tile-ok));
-  border: 2px solid var(--na-bg);
-  padding: 13px 14px 12px;
-}
+/* Tutte le schede uguali: sfondo chiaro e bordo sottile del colore dello stato */
+.tile[data-st] { background: var(--tile-ok); border: 1px solid var(--bordo-st, hsl(var(--h) 24% 40% / .18)); }
+.tile[data-st="ok"] { --bordo-st: color-mix(in srgb, var(--ok) 40%, transparent); }
+.tile[data-st="chk"] { --bordo-st: color-mix(in srgb, var(--warn-bg) 70%, transparent); }
+.tile[data-st="na"] { --bordo-st: color-mix(in srgb, var(--na-bg) 45%, transparent); }
+.tile[data-st="pm"] { --bordo-st: color-mix(in srgb, var(--pm-bg) 45%, transparent); }
+.tile[data-st="att"] { --bordo-st: color-mix(in srgb, var(--att-bg) 45%, transparent); }
+.tile[data-st="nap"] { --bordo-st: color-mix(in srgb, var(--nap-bg) 50%, transparent); }
 .tile:target { outline: 3px solid var(--fgc); outline-offset: 2px; }
 .tile h3 { margin: 0; font: 700 14px/1.25 var(--font-body); letter-spacing: .01em; }
 .tile .val { margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -318,8 +334,17 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--fg); outlin
 .campo small { font-weight: 400; color: var(--muted); }
 .accesso { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 18px; margin-top: 18px; max-width: 760px; }
 .file-elenco { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.file-elenco li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 170px); gap: 8px; align-items: center; font-size: 14px; }
+.file-elenco li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 170px) auto; gap: 8px; align-items: center; font-size: 14px; }
+.file-elenco li.solo-nome { grid-template-columns: minmax(0, 1fr) auto; }
 .file-elenco li span { overflow-wrap: anywhere; }
+/* X per togliere un file scelto per errore */
+.togli {
+  width: 30px; height: 30px; flex: none; display: inline-grid; place-items: center;
+  border: 1px solid var(--btn-line); border-radius: 50%; background: var(--btn); color: var(--fg);
+  font: 600 18px/1 var(--font-body); cursor: pointer; padding: 0;
+}
+.togli:hover { border-color: var(--na-bg); color: var(--na); }
+.togli:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 input[type="file"] { font: 14px var(--font-body); color: var(--fg); max-width: 100%; }
 
 /* avanzamento */
@@ -387,9 +412,6 @@ input[type="file"] { font: 14px var(--font-body); color: var(--fg); max-width: 1
 .grp.pm { color: var(--pm); }
 .grp.att { color: var(--att); }
 .grp.nap { color: var(--nap); }
-.tile[data-st="pm"] { background: color-mix(in srgb, var(--pm-bg) 14%, var(--tile-ok)); border: 2px solid var(--pm-bg); padding: 13px 14px 12px; }
-.tile[data-st="att"] { background: color-mix(in srgb, var(--att-bg) 14%, var(--tile-ok)); border: 2px dashed var(--att-bg); padding: 13px 14px 12px; }
-.tile[data-st="nap"] { background: var(--tile); border: 1px dashed var(--nap-bg); opacity: .85; }
 .risposta { margin: 2px 0 0; padding: 6px 0 2px 10px; border-left: 3px solid var(--pm); display: flex; flex-direction: column; gap: 2px; }
 .tile[data-st="att"] .risposta { border-left-color: var(--att); }
 .tile[data-st="nap"] .risposta { border-left-color: var(--nap); }
@@ -622,6 +644,7 @@ dialog .riga { margin-top: 16px; }
         <label class="campo">File di lavoro (.json)
           <input type="file" id="json-ripresa" accept=".json,application/json">
         </label>
+        <ul class="file-elenco" id="elenco-json"></ul>
         <label class="campo">Regolamenti da aggiungere o ricaricare (PDF) <small>Facoltativo: nuovi regolamenti da fondere nella scheda, oppure gli stessi PDF per ripetere la verifica delle citazioni.</small>
           <input type="file" id="pdf-ripresa" accept="application/pdf,.pdf" multiple>
         </label>
@@ -802,6 +825,8 @@ dialog .riga { margin-top: 16px; }
     non_applicabile: { k: 'nap', nome: 'Non applicabile', ordine: 5 }
   };
   var ORDINE_FILTRI = ['confermato', 'chiarito', 'da_verificare', 'in_attesa', 'non_specificato', 'non_applicabile'];
+  // Ordine dei pulsanti di filtro in alto: prima i tre stati dell'estrazione
+  var ORDINE_PULSANTI = ['confermato', 'da_verificare', 'non_specificato', 'chiarito', 'in_attesa', 'non_applicabile'];
   var RUOLI = { ente: 'Ente fiera', organizzatore: 'Organizzatore', altro: 'Altra fonte' };
 
   var stato = { config: null, scheda: null, filtro: 'all', avvisi: [], sporca: false, utente: '' };
@@ -1044,13 +1069,42 @@ dialog .riga { margin-top: 16px; }
     $('recupera').disabled = !pronto;
   }
 
+  function bottoneTogli(i, nome) {
+    return '<button type="button" class="togli" data-togli="' + i + '" title="Togli questo file" aria-label="Togli ' + esc(nome) + '">×</button>';
+  }
+
   function disegnaElencoFile(id, elenco) {
     $(id).innerHTML = elenco.map(function (f, i) {
       return '<li><span>' + esc(f.file.name) + '</span><select data-i="' + i + '" aria-label="Ruolo di ' + esc(f.file.name) + '">' +
         Object.keys(RUOLI).map(function (r) { return '<option value="' + r + '"' + (f.ruolo === r ? ' selected' : '') + '>' + RUOLI[r] + '</option>'; }).join('') +
-        '</select></li>';
+        '</select>' + bottoneTogli(i, f.file.name) + '</li>';
     }).join('');
   }
+
+  // Il campo del browser deve contenere gli stessi file dell'elenco: dopo una
+  // X lo si riallinea (o lo si svuota, se il browser non lo permette).
+  function allineaCampo(input, elenco) {
+    try {
+      var dt = new DataTransfer();
+      elenco.forEach(function (f) { dt.items.add(f.file); });
+      input.files = dt.files;
+    } catch (e) {
+      if (!elenco.length) input.value = '';
+    }
+  }
+
+  // File di lavoro (.json) scelto, con la X per toglierlo
+  function disegnaJson() {
+    var f = $('json-ripresa').files[0];
+    $('elenco-json').innerHTML = f ? '<li class="solo-nome"><span>' + esc(f.name) + '</span>' + bottoneTogli(0, f.name) + '</li>' : '';
+  }
+  $('elenco-json').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-togli]')) return;
+    $('json-ripresa').value = '';
+    disegnaJson();
+    aggiornaApertura();
+    $('json-ripresa').focus();
+  });
 
   // Scelta di PDF: solo PDF, ciascuno con il suo ruolo
   function sceltaPdf(input, idElenco, elAvviso) {
@@ -1062,10 +1116,22 @@ dialog .riga { margin-top: 16px; }
     if (elenco.length) svegliaServizio();
     return elenco;
   }
-  function collegaRuoli(idElenco, prendi) {
+  // Ruolo di ogni PDF scelto e X per toglierlo dall'elenco
+  function collegaRuoli(idElenco, prendi, idCampo, dopo) {
     $(idElenco).addEventListener('change', function (e) {
       var i = e.target.getAttribute('data-i');
       if (i != null) prendi()[Number(i)].ruolo = e.target.value;
+    });
+    $(idElenco).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-togli]');
+      if (!b) return;
+      var elenco = prendi();
+      elenco.splice(Number(b.getAttribute('data-togli')), 1);
+      allineaCampo($(idCampo), elenco);
+      disegnaElencoFile(idElenco, elenco);
+      if (dopo) dopo();
+      var prossimo = $(idElenco).querySelector('.togli');
+      (prossimo || $(idCampo)).focus();
     });
   }
 
@@ -1079,8 +1145,8 @@ dialog .riga { margin-top: 16px; }
     fileRipresa = sceltaPdf(this, 'elenco-ripresa', $('avviso-apertura'));
     aggiornaApertura();
   });
-  collegaRuoli('elenco-nuova', function () { return fileNuova; });
-  collegaRuoli('elenco-ripresa', function () { return fileRipresa; });
+  collegaRuoli('elenco-nuova', function () { return fileNuova; }, 'pdf-nuova', aggiornaApertura);
+  collegaRuoli('elenco-ripresa', function () { return fileRipresa; }, 'pdf-ripresa', aggiornaApertura);
 
   $('json-ripresa').addEventListener('change', function () {
     avviso($('avviso-apertura'), '');
@@ -1090,6 +1156,7 @@ dialog .riga { margin-top: 16px; }
       this.value = '';
     }
     if (f) svegliaServizio();
+    disegnaJson();
     aggiornaApertura();
   });
   ['nome-pm', 'codice'].forEach(function (id) { $(id).addEventListener('input', aggiornaApertura); });
@@ -1425,7 +1492,9 @@ dialog .riga { margin-top: 16px; }
     fileAggiungi = sceltaPdf(this, 'elenco-aggiungi', null);
     $('conferma-aggiungi').disabled = !fileAggiungi.length;
   });
-  collegaRuoli('elenco-aggiungi', function () { return fileAggiungi; });
+  collegaRuoli('elenco-aggiungi', function () { return fileAggiungi; }, 'pdf-aggiungi', function () {
+    $('conferma-aggiungi').disabled = !fileAggiungi.length;
+  });
   $('annulla-aggiungi').addEventListener('click', function () { $('dialogo-regolamenti').close(); });
   $('conferma-aggiungi').addEventListener('click', function () {
     $('dialogo-regolamenti').close();
@@ -1510,7 +1579,8 @@ dialog .riga { margin-top: 16px; }
     var html = '<article class="tile" data-st="' + st.k + '" id="voce-' + esc(v.id) + '">' +
       '<h3>' + esc(v.parametro) + '</h3>' +
       (v.valore ? '<p class="val">' + esc(conFonti(v.valore)) + '</p>' : '') +
-      '<div class="meta"><span class="ref">' + esc(riferimenti(v)) + '</span><span class="chip ' + st.k + '">' + st.nome + '</span></div>' +
+      // lo stato si legge dal gruppo e dal bordo della tessera: niente bollino ripetuto
+      (riferimenti(v) ? '<div class="meta"><span class="ref">' + esc(riferimenti(v)) + '</span></div>' : '') +
       (se !== v.stato && eStato(v.stato) ? '<p class="det">Dal regolamento: ' + STATI[v.stato].nome + '</p>' : '') +
       (v.motivo && v.stato !== 'confermato' ? '<p class="det">' + esc(conFonti(v.motivo)) + '</p>' : '') +
       bloccoRisposta(v) +
@@ -1552,11 +1622,9 @@ dialog .riga { margin-top: 16px; }
       return (STATI[statoEffettivo(a.v)].ordine - STATI[statoEffettivo(b.v)].ordine) || (a.i - b.i);
     }).map(function (x) { return x.v; });
     var html = '<section class="card" id="' + id + '" data-sec="' + sez.lettera + '" style="' + stile + '" aria-labelledby="' + id + '-t">' +
+      // i conteggi per stato sono nei titoli dei gruppi, non sotto il titolo della sezione
       '<header class="rail"><p class="letter" aria-hidden="true">' + sez.lettera + '</p><h2 id="' + id + '-t">' + esc(sez.titolo) + '</h2>' +
-      '<ul class="counts" aria-label="Stato delle voci">' +
-      ORDINE_FILTRI.filter(function (k) { return c[k] > 0 || ['confermato', 'da_verificare', 'non_specificato'].indexOf(k) >= 0; }).map(function (k) {
-        return '<li><span class="chip ' + STATI[k].k + '">' + STATI[k].nome + '</span><b>' + c[k] + '</b></li>';
-      }).join('') + '</ul></header><div class="body"><div class="tiles">';
+      '</header><div class="body"><div class="tiles">';
     var ultimo = null;
     ordinate.forEach(function (v) {
       var se = statoEffettivo(v);
@@ -1584,7 +1652,7 @@ dialog .riga { margin-top: 16px; }
         html += '<article class="tile" data-st="chk"><h3><a href="#voce-' + esc(v.id) + '" style="color:inherit">' + esc(v.parametro) + '</a> · ' + esc(v.sezione) + '</h3>' +
           '<p class="lab">Causa</p><p class="val">' + esc(conFonti(v.motivo) || 'Passaggio da verificare.') + '</p>' +
           (v.valore ? '<p class="lab">Valore estratto</p><p class="val">' + esc(conFonti(v.valore)) + '</p>' : '') +
-          '<div class="meta"><span class="ref">' + esc(riferimenti(v)) + '</span><span class="chip chk">Da verificare</span></div>' +
+          (riferimenti(v) ? '<div class="meta"><span class="ref">' + esc(riferimenti(v)) + '</span></div>' : '') +
           '<div class="azioni-tile"><button type="button" class="btn piccolo" data-rispondi="' + esc(v.id) + '">Rispondi</button></div></article>';
       });
     }
@@ -1592,7 +1660,7 @@ dialog .riga { margin-top: 16px; }
       html += '<div class="grp att" data-st="att"><span class="gl att"></span><b>In attesa</b><span>' + attesa.length + '</span></div>';
       attesa.forEach(function (v) {
         html += '<article class="tile" data-st="att"><h3><a href="#voce-' + esc(v.id) + '" style="color:inherit">' + esc(v.parametro) + '</a> · ' + esc(v.sezione) + '</h3>' +
-          bloccoRisposta(v) + '<div class="meta"><span></span><span class="chip att">In attesa</span></div></article>';
+          bloccoRisposta(v) + '</article>';
       });
     }
     if (non.length) {
@@ -1600,7 +1668,7 @@ dialog .riga { margin-top: 16px; }
         '<article class="tile wide" data-st="na"><h3>Parametri non specificati nelle fonti</h3>' +
         '<p class="val">Da chiedere all\'ente fiera o all\'organizzatore.</p><ul class="pills">' +
         non.map(function (v) { return '<li><a href="#voce-' + esc(v.id) + '">' + esc(v.parametro) + ' (' + esc(v.sezione) + ')</a></li>'; }).join('') +
-        '</ul><div class="meta"><span></span><span class="chip na">Non specificato</span></div></article>';
+        '</ul></article>';
     }
     if (!aperte.length && !non.length && !attesa.length) html += '<p class="rail-note">Nessuna voce aperta.</p>';
     return html + '</div></div></section>';
@@ -1645,7 +1713,7 @@ dialog .riga { margin-top: 16px; }
 
     var c = conteggi(s.voci);
     $('filtri').innerHTML = '<button type="button" data-filter="all">Tutte <b>' + s.voci.length + '</b></button>' +
-      ORDINE_FILTRI.filter(function (k) { return c[k] > 0 || ['confermato', 'da_verificare', 'non_specificato'].indexOf(k) >= 0; }).map(function (k) {
+      ORDINE_PULSANTI.filter(function (k) { return c[k] > 0 || ['confermato', 'da_verificare', 'non_specificato'].indexOf(k) >= 0; }).map(function (k) {
         return '<button type="button" data-filter="' + STATI[k].k + '"><span class="gl ' + STATI[k].k + '"></span>' + STATI[k].nome + ' <b>' + c[k] + '</b></button>';
       }).join('');
 
@@ -1738,6 +1806,7 @@ dialog .riga { margin-top: 16px; }
     ['pdf-nuova', 'json-ripresa', 'pdf-ripresa'].forEach(function (id) { $(id).value = ''; });
     disegnaElencoFile('elenco-nuova', []);
     disegnaElencoFile('elenco-ripresa', []);
+    disegnaJson();
     mostra('apertura');
     mostraRecupero();
     aggiornaApertura();
