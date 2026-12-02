@@ -23,6 +23,7 @@ import { rispondi, ErroreChat } from './chat.js';
 import { rispondiAssistente, ErroreAssistente } from './assistente.js';
 import { generaWord, ErroreConsegna } from './consegna.js';
 import { firma, firmaValida, ErroreFirma } from './firma.js';
+import { preparaSchede, scriviSuTrello, idBacheca, ErroreTrello } from './trello.js';
 
 // ── Configurazione ────────────────────────────────────────────────────────
 const PORTA = process.env.PORT || 3000;
@@ -34,6 +35,8 @@ const MAX_MB = Number(process.env.MAX_MB || 25);
 const LIMITE_ORARIO = Number(process.env.LIMITE_ORARIO || 200);
 const MAX_TOKENS = Number(process.env.MAX_TOKENS || 32000);
 const EFFORT_CHAT = process.env.EFFORT_CHAT || 'low';
+const TRELLO_KEY = (process.env.TRELLO_KEY || '').trim();
+const TRELLO_TOKEN = (process.env.TRELLO_TOKEN || '').trim();
 
 const ORIGINI_CONSENTITE = (process.env.ORIGINI_CONSENTITE ||
   'http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080')
@@ -168,6 +171,7 @@ app.get('/health', (_req, res) => {
     modello: MODELLO,
     codiceRichiesto: Boolean(CODICE_ACCESSO),
     firmaConfigurata: FIRMA_SEGRETO.length >= 32,
+    trelloConfigurato: Boolean(TRELLO_KEY && TRELLO_TOKEN),
     memoriaMB: Math.round(process.memoryUsage().rss / 1e6),
     memoriaMassimaMB: Math.round(memoriaMassima / 1e6)
   });
@@ -337,6 +341,31 @@ app.post('/api/word', controlliApi, (req, res, next) => {
   }
 });
 
+// Checklist approvata: scrive su Trello le voci confermate e chiarite dal PM.
+// Nei log solo numeri; chiave e token di Trello restano sul servizio.
+app.post('/api/trello', controlliApi, async (req, res, next) => {
+  try {
+    const { bacheca, scheda, precedenti, blocchiPrecedenti, fiera, commessa } = req.body || {};
+    const id = idBacheca(bacheca);
+    if (!id || !scheda || typeof scheda !== 'object' || !Array.isArray(scheda.voci)) {
+      return res.status(400).json({ errore: 'Richiesta per Trello non valida.' });
+    }
+    const schede = preparaSchede(scheda);
+    // La bacheca prende il nome della fiera e il numero di commessa
+    const nomeBacheca = [fiera, commessa].map((x) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)).filter(Boolean).join(' - ');
+    const esito = await scriviSuTrello({
+      bacheca: id, schede, nomeBacheca,
+      precedenti: precedenti && typeof precedenti === 'object' ? precedenti : {},
+      blocchi: blocchiPrecedenti && typeof blocchiPrecedenti === 'object' ? blocchiPrecedenti : {},
+      key: TRELLO_KEY, token: TRELLO_TOKEN
+    });
+    console.log(`[trello] ${esito.voci} voci in ${schede.length} schede · ${esito.create} create · ${esito.aggiornate} aggiornate · ${esito.archiviate} archiviate${esito.errore ? " · interrotto" : ""}`);
+    res.json(esito);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Assistente virtuale: domande libere sulla scheda aperta. Non modifica la
 // scheda; nei log solo numeri, mai domande, risposte o contenuti.
 app.post('/api/assistente', controlliApi, async (req, res, next) => {
@@ -396,6 +425,10 @@ app.use((err, _req, res, _next) => {
   if (err instanceof ErroreFileLavoro) {
     return res.status(422).json({ errore: err.message, codice: 'file_lavoro' });
   }
+  if (err instanceof ErroreTrello) {
+    const stato = { configurazione: 503, richiesta: 400, struttura: 422, non_trovata: 404 }[err.codice] || 502;
+    return res.status(stato).json({ errore: err.message, codice: 'trello' });
+  }
   if (err instanceof ErroreChat) {
     return res.status(502).json({ errore: err.message, codice: 'chat' });
   }
@@ -435,7 +468,9 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ errore: 'Errore imprevisto.' });
 });
 
-const server = app.listen(PORTA, () => {
+// HOST=127.0.0.1 (solo per le prove sul PC) rende il servizio raggiungibile
+// soltanto da quel computer; senza HOST ascolta su tutte le interfacce (Render)
+const server = app.listen(PORTA, process.env.HOST || undefined, () => {
   console.log(`Scheda regolamenti WES in ascolto sulla porta ${PORTA} · modello ${MODELLO} · effort ${EFFORT}`);
   if (!CODICE_ACCESSO) {
     console.warn('ATTENZIONE: CODICE_ACCESSO non impostato, endpoint aperto a chiunque conosca l\'URL.');

@@ -59,8 +59,14 @@ test('conversazione: solo ruoli ammessi, messaggi vuoti scartati, ultimi messagg
 
 test('risposta: restano solo identificativi di voci della scheda, senza doppioni', () => {
   const r = normalizzaAssistente({ messaggio: ' ok ', voci: ['altezza_max__isola', 'inventata', 'altezza_max__isola'] }, scheda);
-  assert.deepEqual(r, { messaggio: 'ok', voci: ['altezza_max__isola'] });
-  assert.deepEqual(normalizzaAssistente(null, scheda), { messaggio: '', voci: [] });
+  assert.deepEqual(r, { messaggio: 'ok', voci: ['altezza_max__isola'], vai: false });
+  assert.deepEqual(normalizzaAssistente(null, scheda), { messaggio: '', voci: [], vai: false });
+});
+
+test('ricerca nella pagina: "vai" solo se c\'è almeno una voce vera', () => {
+  assert.equal(normalizzaAssistente({ messaggio: 'Sezione A', voci: ['altezza_max__isola'], vai: true }, scheda).vai, true);
+  assert.equal(normalizzaAssistente({ messaggio: 'Non c\'è', voci: ['inventata'], vai: true }, scheda).vai, false);
+  assert.equal(normalizzaAssistente({ messaggio: 'x', voci: ['altezza_max__isola'], vai: 'true' }, scheda).vai, false);
 });
 
 function clientFinto(risposta) {

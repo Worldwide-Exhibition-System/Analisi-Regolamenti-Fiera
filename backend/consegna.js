@@ -106,6 +106,7 @@ export function contenutoConsegna(scheda, intestazione = {}) {
   const aperte = voci.filter(eAperta).length;
   const commessa = pulito(intestazione.commessa, 20);
   const pm = pulito(intestazione.pm, 120);
+  const approvata = scheda.trello && typeof scheda.trello.approvata === 'object' ? scheda.trello.approvata : null;
 
   const riga = (v, k) => {
     const r = v.chiarimento || {};
@@ -137,6 +138,19 @@ export function contenutoConsegna(scheda, intestazione = {}) {
     }
     if (k === 'non_applicabile' && quando(r)) voce.note.push({ testo: `Segnato non applicabile: ${quando(r)}` });
     if (r.nota && k !== 'non_applicabile' && k !== 'confermato') voce.note.push({ testo: `Nota: ${pulito(r.nota, 400)}` });
+    // Commento della checklist: per una voce chiarita dalla checklist è già il valore
+    const ck = v.checklist || {};
+    if (pulito(ck.commento) && !(k === 'chiarito' && r.origine === 'checklist')) {
+      voce.note.push({ testo: `Commento checklist${ck.esito === 'da_chiarire' ? ' (ancora da chiarire)' : ''}: ${pulito(ck.commento, 600)}${quando(ck) ? ' · ' + quando(ck) : ''}` });
+    }
+    // Testo della voce modificato dal PM nella checklist: prende il posto del
+    // valore, e quello di partenza resta scritto sotto
+    if (pulito(ck.testo) && (k === 'confermato' || k === 'chiarito')) {
+      const prima = voce.valore;
+      voce.valore = pulito(ck.testo, 1500);
+      voce.note.unshift({ testo: `Testo modificato dal PM${quando(ck) ? ' (' + quando(ck) + ')' : ''}; ${k === 'confermato' ? 'dal regolamento' : 'prima'}: ${prima}` });
+    }
+    if (ck.escludi && (k === 'confermato' || k === 'chiarito')) voce.note.push({ testo: 'Esclusa dal PM dalla bacheca Trello' });
     if (voce.rif) voce.note.push({ testo: `${etichettaRif}: ${voce.rif}`, fonte: true });
     return voce;
   };
@@ -153,7 +167,8 @@ export function contenutoConsegna(scheda, intestazione = {}) {
       ['Date', pulito(scheda.fiera && scheda.fiera.date, 80)],
       ['Numero commessa', commessa],
       ['Nome PM', pm],
-      ['Ultimo intervento', pulito(intestazione.ultimoIntervento, 120)]
+      ['Ultimo intervento', pulito(intestazione.ultimoIntervento, 120)],
+      ...(approvata ? [['Checklist Trello', `approvata da ${pulito(approvata.da, 80) || 'PM'}${approvata.il ? ', ' + dataBreve(approvata.il) : ''}`]] : [])
     ],
     fonti: fonti.map((f) => `${RUOLI[f.ruolo] || 'Fonte'}: ${pulito(f.file, 200)}${f.pagine ? ` (${Number(f.pagine) || '?'} pp.)` : ''}`),
     conteggi: c,

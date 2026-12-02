@@ -88,7 +88,7 @@ export function fondiVoci(esistenti, nuove, fonti, segreto) {
       continue;
     }
     const e = voci[i];
-    const daPm = { chiarimento: e.chiarimento ?? null, note: e.note ?? null };
+    const daPm = { chiarimento: e.chiarimento ?? null, note: e.note ?? null, ...(e.checklist ? { checklist: e.checklist } : {}) };
 
     if (n.stato === 'non_specificato') continue;
 

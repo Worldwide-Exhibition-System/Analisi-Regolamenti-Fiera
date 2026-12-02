@@ -318,8 +318,17 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--fg); outlin
 .campo small { font-weight: 400; color: var(--muted); }
 .accesso { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 18px; margin-top: 18px; max-width: 760px; }
 .file-elenco { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.file-elenco li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 170px); gap: 8px; align-items: center; font-size: 14px; }
+.file-elenco li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 170px) auto; gap: 8px; align-items: center; font-size: 14px; }
+.file-elenco li.solo-nome { grid-template-columns: minmax(0, 1fr) auto; }
 .file-elenco li span { overflow-wrap: anywhere; }
+/* X per togliere un file scelto per errore */
+.togli {
+  width: 30px; height: 30px; flex: none; display: inline-grid; place-items: center;
+  border: 1px solid var(--btn-line); border-radius: 50%; background: var(--btn); color: var(--fg);
+  font: 600 18px/1 var(--font-body); cursor: pointer; padding: 0;
+}
+.togli:hover { border-color: var(--na-bg); color: var(--na); }
+.togli:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 input[type="file"] { font: 14px var(--font-body); color: var(--fg); max-width: 100%; }
 
 /* avanzamento */
@@ -463,6 +472,59 @@ dialog::backdrop { background: hsl(222 20% 10% / .45); }
 dialog h2 { margin: 0 0 8px; font: 700 26px/1 var(--font-display); text-transform: uppercase; }
 dialog p { margin: 0 0 14px; color: var(--muted); }
 dialog .riga { margin-top: 16px; }
+
+/* ── Checklist Trello (vista d'apertura della scheda) ───────────────────── */
+.checklist { margin: 18px 0 0; border: 1px solid var(--btn-line); border-radius: 16px; background: var(--panel); }
+.ck-testa { padding: 18px 22px 14px; border-bottom: 1px solid var(--btn-line); }
+.ck-testa h2 { margin: 0 0 6px; font: 700 26px/1 var(--font-display); text-transform: uppercase; }
+.ck-testa p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 920px; }
+.ck-corpo { padding: 4px 22px 18px; display: flex; flex-direction: column; gap: 10px; }
+.ck-piede { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--btn-line); border-radius: 0 0 16px 16px; padding: 12px 22px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -6px 16px hsl(222 20% 10% / .07); }
+.ck-piede .riga { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.ck-piede .riga p.ck-esito { flex: 1 1 260px; }
+/* spazio per il pulsante "Assistente" fisso in basso a destra */
+@media (min-width: 700px) { .ck-piede { padding-right: 150px; } }
+.ck-piede input { flex: 1 1 280px; min-width: 0; font: 14px var(--font-body); color: var(--fg); background: var(--field); border: 1px solid var(--btn-line); border-radius: 8px; padding: 8px 10px; }
+.ck-esito { margin: 0; font-size: 13.5px; color: var(--muted); }
+.ck-esito.errore { color: var(--na); font-weight: 600; }
+.ck-sez h3 { margin: 14px 0 8px; font: 700 15px/1.2 var(--font-body); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ck-sez h3 .lettera { font: 700 20px/1 var(--font-display); color: hsl(var(--h) var(--s) 40%); }
+.ck-sez h3 small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.ck-voce { border: 1px solid var(--btn-line); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 4px; }
+.ck-voce.su { border-color: color-mix(in srgb, var(--ok) 45%, var(--btn-line)); }
+.ck-voce.fissa:not(.su) { opacity: .62; }
+.ck-voce[data-esito="chiarito"] { border-color: var(--pm-bg); box-shadow: inset 3px 0 0 var(--pm-bg); }
+.ck-voce[data-esito="da_chiarire"] { border-color: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn-bg); }
+.ck-voce .riga-t { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; justify-content: space-between; }
+.ck-flag { display: inline-flex; gap: 9px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+.ck-flag input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ok); flex: none; cursor: pointer; }
+.ck-voce .val, .ck-voce .det, .ck-stato { margin: 0 0 0 27px; }
+.ck-voce .val { font-size: 14px; overflow-wrap: anywhere; }
+.ck-stato { font-size: 12.5px; color: var(--muted); }
+.ck-stato:empty { display: none; }
+.ck-voce[data-esito="chiarito"] .ck-stato { color: var(--pm); font-weight: 600; }
+.ck-voce[data-esito="da_chiarire"] .ck-stato { color: var(--warn-fg, var(--muted)); font-weight: 600; }
+.ck-voce textarea { margin-left: 27px; width: calc(100% - 27px); font: 14px/1.4 var(--font-body); color: var(--fg); background: var(--field); border: 1px solid var(--btn-line); border-radius: 8px; padding: 7px 9px; resize: vertical; min-height: 40px; }
+.ck-voce textarea:focus-visible, .ck-piede input:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.ck-flag input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+/* pulsante "i" e riquadro con la fonte testuale */
+.ck-destra { display: inline-flex; gap: 8px; align-items: center; flex: none; }
+.ck-info { width: 24px; height: 24px; padding: 0; flex: none; display: inline-grid; place-items: center; border: 1px solid var(--btn-line); border-radius: 50%; background: var(--btn); color: var(--muted); font: italic 700 13px/1 Georgia, 'Times New Roman', serif; cursor: pointer; }
+.ck-info:hover, .ck-info[aria-expanded="true"] { color: var(--fg); border-color: var(--fg); }
+.ck-info:focus-visible, .ck-chiudi:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.ck-fonte { position: absolute; z-index: 40; width: min(440px, calc(100vw - 32px)); max-height: min(60vh, 420px); overflow: auto; background: var(--panel); color: var(--fg); border: 1px solid var(--btn-line); border-radius: 12px; box-shadow: var(--ombra); padding: 10px 14px 12px; }
+.ck-fonte header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ck-chiudi { border: 0; background: none; color: var(--muted); font: 400 22px/1 var(--font-body); cursor: pointer; padding: 0 2px; }
+.ck-chiudi:hover { color: var(--fg); }
+.ck-fonte blockquote { margin: 0 0 4px; padding: 4px 0 4px 10px; border-left: 3px solid var(--btn-line); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.ck-fonte .orig { display: block; margin: 0 0 12px 13px; font-size: 12.5px; color: var(--muted); }
+.ck-fonte .orig:last-child { margin-bottom: 2px; }
+.ck-fonte .orig.no { color: var(--na); }
+/* voce trovata dall'assistente */
+.ck-voce.evidenzia { outline: 3px solid var(--fgc, var(--fg)); outline-offset: 2px; animation: ck-lampo 1.2s ease 2; scroll-margin: 120px; }
+@keyframes ck-lampo { 50% { background: color-mix(in srgb, var(--warn-bg) 28%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .ck-voce.evidenzia { animation: none; } }
+@media print { .checklist { display: none !important; } }
 
 /* ── PDF di consegna (stampa del browser) ───────────────────────────────── */
 .solo-stampa { display: none; }
@@ -622,6 +684,7 @@ dialog .riga { margin-top: 16px; }
         <label class="campo">File di lavoro (.json)
           <input type="file" id="json-ripresa" accept=".json,application/json">
         </label>
+        <ul class="file-elenco" id="elenco-json"></ul>
         <label class="campo">Regolamenti da aggiungere o ricaricare (PDF) <small>Facoltativo: nuovi regolamenti da fondere nella scheda, oppure gli stessi PDF per ripetere la verifica delle citazioni.</small>
           <input type="file" id="pdf-ripresa" accept="application/pdf,.pdf" multiple>
         </label>
@@ -675,12 +738,33 @@ dialog .riga { margin-top: 16px; }
         <button type="button" class="btn primary" id="apri-chat">Voci aperte</button>
         <button type="button" class="btn" id="salva">Salva file di lavoro</button>
         <button type="button" class="btn" id="salva-word" title="Scarica il documento di consegna in Word">Salva Word</button>
+        <button type="button" class="btn" id="cambia-vista" title="Passa dalla checklist alle schede A-J e viceversa">Vedi le schede A-J</button>
         <span class="indicatore" id="indicatore" aria-live="polite"></span>
         <button type="button" class="btn" id="aggiungi">Aggiungi o ricarica regolamenti</button>
         <button type="button" class="btn" id="tema" title="Tema chiaro o scuro">Tema: automatico</button>
         <button type="button" class="btn" id="chiudi-scheda">Chiudi scheda</button>
       </div>
     </div>
+
+    <!-- Checklist: la vista con cui si apre la scheda. Ogni voce ha il flag
+         "Su Trello"; le confermate lo hanno già, le altre lo prendono quando
+         il PM le chiarisce con un commento. -->
+    <section class="checklist" id="checklist" aria-labelledby="checklist-t">
+      <div class="ck-testa">
+        <h2 id="checklist-t">Checklist per Trello</h2>
+      </div>
+      <div class="ck-corpo" id="checklist-corpo"></div>
+      <div class="ck-piede">
+        <div class="riga">
+          <label for="checklist-bacheca" class="ck-esito">Bacheca Trello della commessa</label>
+          <input type="url" id="checklist-bacheca" placeholder="https://trello.com/b/…" autocomplete="off">
+        </div>
+        <div class="riga">
+          <button type="button" class="btn primary" id="checklist-approva">Approva e scrivi su Trello</button>
+          <p class="ck-esito" id="checklist-riepilogo" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
 
     <main class="cards" id="cards"></main>
     <p class="foot" id="piede"></p>
@@ -1044,13 +1128,42 @@ dialog .riga { margin-top: 16px; }
     $('recupera').disabled = !pronto;
   }
 
+  function bottoneTogli(i, nome) {
+    return '<button type="button" class="togli" data-togli="' + i + '" title="Togli questo file" aria-label="Togli ' + esc(nome) + '">×</button>';
+  }
+
   function disegnaElencoFile(id, elenco) {
     $(id).innerHTML = elenco.map(function (f, i) {
       return '<li><span>' + esc(f.file.name) + '</span><select data-i="' + i + '" aria-label="Ruolo di ' + esc(f.file.name) + '">' +
         Object.keys(RUOLI).map(function (r) { return '<option value="' + r + '"' + (f.ruolo === r ? ' selected' : '') + '>' + RUOLI[r] + '</option>'; }).join('') +
-        '</select></li>';
+        '</select>' + bottoneTogli(i, f.file.name) + '</li>';
     }).join('');
   }
+
+  // Il campo del browser deve contenere gli stessi file dell'elenco: dopo una
+  // X lo si riallinea (o lo si svuota, se il browser non lo permette).
+  function allineaCampo(input, elenco) {
+    try {
+      var dt = new DataTransfer();
+      elenco.forEach(function (f) { dt.items.add(f.file); });
+      input.files = dt.files;
+    } catch (e) {
+      if (!elenco.length) input.value = '';
+    }
+  }
+
+  // File di lavoro (.json) scelto, con la X per toglierlo
+  function disegnaJson() {
+    var f = $('json-ripresa').files[0];
+    $('elenco-json').innerHTML = f ? '<li class="solo-nome"><span>' + esc(f.name) + '</span>' + bottoneTogli(0, f.name) + '</li>' : '';
+  }
+  $('elenco-json').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-togli]')) return;
+    $('json-ripresa').value = '';
+    disegnaJson();
+    aggiornaApertura();
+    $('json-ripresa').focus();
+  });
 
   // Scelta di PDF: solo PDF, ciascuno con il suo ruolo
   function sceltaPdf(input, idElenco, elAvviso) {
@@ -1062,10 +1175,22 @@ dialog .riga { margin-top: 16px; }
     if (elenco.length) svegliaServizio();
     return elenco;
   }
-  function collegaRuoli(idElenco, prendi) {
+  // Ruolo di ogni PDF scelto e X per toglierlo dall'elenco
+  function collegaRuoli(idElenco, prendi, idCampo, dopo) {
     $(idElenco).addEventListener('change', function (e) {
       var i = e.target.getAttribute('data-i');
       if (i != null) prendi()[Number(i)].ruolo = e.target.value;
+    });
+    $(idElenco).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-togli]');
+      if (!b) return;
+      var elenco = prendi();
+      elenco.splice(Number(b.getAttribute('data-togli')), 1);
+      allineaCampo($(idCampo), elenco);
+      disegnaElencoFile(idElenco, elenco);
+      if (dopo) dopo();
+      var prossimo = $(idElenco).querySelector('.togli');
+      (prossimo || $(idCampo)).focus();
     });
   }
 
@@ -1079,8 +1204,8 @@ dialog .riga { margin-top: 16px; }
     fileRipresa = sceltaPdf(this, 'elenco-ripresa', $('avviso-apertura'));
     aggiornaApertura();
   });
-  collegaRuoli('elenco-nuova', function () { return fileNuova; });
-  collegaRuoli('elenco-ripresa', function () { return fileRipresa; });
+  collegaRuoli('elenco-nuova', function () { return fileNuova; }, 'pdf-nuova', aggiornaApertura);
+  collegaRuoli('elenco-ripresa', function () { return fileRipresa; }, 'pdf-ripresa', aggiornaApertura);
 
   $('json-ripresa').addEventListener('change', function () {
     avviso($('avviso-apertura'), '');
@@ -1090,6 +1215,7 @@ dialog .riga { margin-top: 16px; }
       this.value = '';
     }
     if (f) svegliaServizio();
+    disegnaJson();
     aggiornaApertura();
   });
   ['nome-pm', 'codice'].forEach(function (id) { $(id).addEventListener('input', aggiornaApertura); });
@@ -1425,7 +1551,7 @@ dialog .riga { margin-top: 16px; }
     fileAggiungi = sceltaPdf(this, 'elenco-aggiungi', null);
     $('conferma-aggiungi').disabled = !fileAggiungi.length;
   });
-  collegaRuoli('elenco-aggiungi', function () { return fileAggiungi; });
+  collegaRuoli('elenco-aggiungi', function () { return fileAggiungi; }, 'pdf-aggiungi', function () { $('conferma-aggiungi').disabled = !fileAggiungi.length; });
   $('annulla-aggiungi').addEventListener('click', function () { $('dialogo-regolamenti').close(); });
   $('conferma-aggiungi').addEventListener('click', function () {
     $('dialogo-regolamenti').close();
@@ -1493,14 +1619,20 @@ dialog .riga { margin-top: 16px; }
 
   function bloccoRisposta(v) {
     var c = v.chiarimento;
-    if (!c) return '';
+    var ck = v.checklist;
+    // commento della checklist su una voce rimasta da chiarire
+    var commento = ck && ck.commento && ck.esito !== 'chiarito'
+      ? '<p class="lab">Commento checklist</p><div class="risposta"><span>' + esc(ck.commento) + '</span><span class="chi">' +
+        (ck.esito === 'da_chiarire' ? 'Ancora da chiarire · ' : '') + esc(ck.da || '') + (ck.il ? ', ' + esc(dataBreve(ck.il)) : '') + '</span></div>'
+      : '';
+    if (!c) return commento;
     var righe = '';
     if (c.tipo === 'chiarito') righe = '<span>' + esc(c.valore) + '</span><span class="chi">Fonte: ' + esc(c.fonte || '—') + '</span>';
     if (c.tipo === 'in_attesa') righe = '<span>In attesa di risposta da: ' + esc(c.chi || '—') + (c.dal ? ', dal ' + esc(c.dal) : '') + '</span>';
     if (c.tipo === 'non_applicabile') righe = '<span>Il parametro non riguarda il progetto.</span>';
     if (c.nota) righe += '<span class="chi">Nota: ' + esc(c.nota) + '</span>';
-    return '<p class="lab">Risposta del PM</p><div class="risposta">' + righe +
-      '<span class="chi">' + esc(c.da || '') + (c.il ? ', ' + esc(dataBreve(c.il)) : '') + '</span></div>';
+    return '<p class="lab">Risposta del PM' + (c.origine === 'checklist' ? ' (checklist)' : '') + '</p><div class="risposta">' + righe +
+      '<span class="chi">' + esc(c.da || '') + (c.il ? ', ' + esc(dataBreve(c.il)) : '') + '</span></div>' + commento;
   }
 
   function tessera(v, doppi) {
@@ -1614,6 +1746,8 @@ dialog .riga { margin-top: 16px; }
     $('campo-date').value = s.fiera && s.fiera.date || '';
     $('campo-commessa').value = s.commessa && s.commessa.numero || '';
     $('campo-pm').value = s.commessa && s.commessa.pm || '';
+    $('checklist-bacheca').value = '';
+    stato.vista = 'checklist';
     disegnaScheda();
   }
 
@@ -1655,6 +1789,7 @@ dialog .riga { margin-top: 16px; }
     $('piede').textContent = 'Fonti: ' + (s.fonti || []).map(function (f) { return f.file; }).join('; ') +
       '. Ogni valore rimanda alla frase originale, apribile da "Citazione testuale", con la pagina e il modo in cui il software l\'ha ritrovata nel PDF. I valori "Chiarito dal PM" non vengono dal regolamento.';
     applicaFiltro(stato.filtro);
+    mostraVista(stato.vista || 'checklist');
     aggiornaIndicatore();
     if (!$('chat').hidden) disegnaChat();
   }
@@ -1701,6 +1836,7 @@ dialog .riga { margin-top: 16px; }
       });
       if (!ok) return;
       registraInChat(v.id, 'sistema', 'Risposta annullata da ' + stato.utente + '.');
+      if (v.chiarimento.origine === 'checklist' && v.checklist) v.checklist.esito = null;
       v.chiarimento = null;
       segnaModifica();
       disegnaScheda();
@@ -1738,6 +1874,7 @@ dialog .riga { margin-top: 16px; }
     ['pdf-nuova', 'json-ripresa', 'pdf-ripresa'].forEach(function (id) { $(id).value = ''; });
     disegnaElencoFile('elenco-nuova', []);
     disegnaElencoFile('elenco-ripresa', []);
+    disegnaJson();
     mostra('apertura');
     mostraRecupero();
     aggiornaApertura();
@@ -1941,7 +2078,7 @@ dialog .riga { margin-top: 16px; }
 
   function disegnaAssistente() {
     var corpo = $('assistente-corpo');
-    var html = '<div class="msg assistente">Chiedimi qualcosa su questa scheda: un limite, una scadenza, quali voci sono ancora aperte, cosa dice il regolamento su un tema. Rispondo solo con quello che c\'è nella scheda.</div>';
+    var html = '<div class="msg assistente">Chiedimi qualcosa su questa scheda: un limite, una scadenza, quali voci sono ancora aperte, cosa dice il regolamento su un tema. Se non trovi un\'informazione (per esempio «non trovo le altezze degli appendimenti»), ti porto alla voce nella checklist. Rispondo solo con quello che c\'è nella scheda.</div>';
     assistente.messaggi.forEach(function (m) {
       html += '<div class="msg ' + (m.ruolo === 'pm' ? 'pm' : 'assistente') + '">' + esc(m.ruolo === 'pm' ? m.testo : conFonti(m.testo)) + '</div>';
       var voci = (m.voci || []).map(voce).filter(Boolean);
@@ -1984,15 +2121,30 @@ dialog .riga { margin-top: 16px; }
     if (e.key === 'Escape' && !$('assistente-pannello').hidden && $('chat').hidden && !document.querySelector('dialog[open]')) chiudiAssistente();
   });
 
-  // Un collegamento a una voce nascosta dal filtro riporta il filtro su "Tutte"
+  // Ricerca nella pagina: porta il PM sulla voce nella checklist e la
+  // evidenzia per qualche secondo. Su schermi stretti chiude l'assistente,
+  // che altrimenti coprirebbe la voce.
+  var evidenziata = null;
+  function vaiAllaVoce(id) {
+    if (stato.vista !== 'checklist') mostraVista('checklist');
+    var riga = $('checklist-corpo').querySelector('.ck-voce[data-voce="' + CSS.escape(id) + '"]');
+    if (!riga) return false;
+    if (window.innerWidth < 700) chiudiAssistente();
+    riga.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    riga.classList.remove('evidenzia');
+    void riga.offsetWidth; // riparte l'animazione se la voce era già evidenziata
+    riga.classList.add('evidenzia');
+    clearTimeout(evidenziata);
+    evidenziata = setTimeout(function () { riga.classList.remove('evidenzia'); }, 4000);
+    var flag = riga.querySelector('[data-ck-flag]');
+    if (flag) flag.focus({ preventScroll: true });
+    return true;
+  }
   $('assistente-corpo').addEventListener('click', function (e) {
     var a = e.target.closest('[data-vai]');
     if (!a) return;
-    var tessera = $('voce-' + a.getAttribute('data-vai'));
-    if (tessera && tessera.offsetParent === null) {
-      var tutte = $('filtri').querySelector('button');
-      if (tutte) tutte.click();
-    }
+    e.preventDefault();
+    vaiAllaVoce(a.getAttribute('data-vai'));
   });
 
   $('assistente-form').addEventListener('submit', async function (e) {
@@ -2009,6 +2161,8 @@ dialog .riga { margin-top: 16px; }
         messaggi: assistente.messaggi.map(function (m) { return { ruolo: m.ruolo, testo: m.testo }; })
       });
       assistente.messaggi.push({ ruolo: 'assistente', testo: r.messaggio || 'Nessuna risposta.', voci: r.voci || [] });
+      // il PM cercava dove si trova un'informazione: lo si porta sulla prima voce
+      if (r.vai && r.voci && r.voci.length) setTimeout(function () { vaiAllaVoce(r.voci[0]); }, 50);
     } catch (err) {
       // La domanda senza risposta torna nella casella, così si può riprovare
       assistente.messaggi.pop();
@@ -2051,6 +2205,335 @@ dialog .riga { margin-top: 16px; }
     disegnaScheda();
     spostati(1);
   }
+
+  // ── Checklist Trello ─────────────────────────────────────────────────────
+  // La scheda si apre sulla checklist. Ogni voce ha il flag "Su Trello":
+  // - "Confermato" e "Chiarito dal PM" dati in chat: flag già messo; toglierlo
+  //   esclude la voce dalla bacheca (checklist.escludi), lo stato non cambia;
+  // - le altre voci: flag tolto. Con commento e flag la voce passa a
+  //   "Chiarito dal PM" (risposta con origine "checklist", il valore è il
+  //   commento); con il solo commento resta da chiarire, il commento resta
+  //   nella scheda e nel Word e non va su Trello.
+  // L'approvazione scrive su Trello le voci con il flag, accorpate nelle
+  // schede standard della bacheca; ripetendola, Trello viene sovrascritto.
+  function fissaInChecklist(v) {
+    var se = statoEffettivo(v);
+    return se === 'confermato' || (se === 'chiarito' && !(v.chiarimento && v.chiarimento.origine === 'checklist'));
+  }
+  function vaSuTrello(v) {
+    var se = statoEffettivo(v);
+    return (se === 'confermato' || se === 'chiarito') && !(v.checklist && v.checklist.escludi);
+  }
+  function idBacheca(testo) {
+    var t = String(testo || '').trim();
+    var m = t.match(/trello\.com\/b\/([A-Za-z0-9]{8})(?:[/?#]|$)/) || t.match(/^([A-Za-z0-9]{8})$/);
+    return m ? m[1] : '';
+  }
+
+  function vociOrdinate() {
+    var ordine = {};
+    stato.config.sezioni.forEach(function (s, i) { ordine[s.lettera] = i; });
+    return stato.scheda.voci.map(function (v, i) { return { v: v, i: i }; })
+      .sort(function (a, b) { return (ordine[a.v.sezione] - ordine[b.v.sezione]) || (fissaInChecklist(b.v) - fissaInChecklist(a.v)) || (a.i - b.i); })
+      .map(function (x) { return x.v; });
+  }
+
+  function rigaChecklist(v) {
+    var se = statoEffettivo(v);
+    var ck = v.checklist || {};
+    var fissa = fissaInChecklist(v);
+    var su = vaSuTrello(v);
+    var esito = fissa ? '' : (su ? 'chiarito' : (ck.commento ? 'da_chiarire' : ''));
+    var html = '<div class="ck-voce' + (fissa ? ' fissa' : '') + (su ? ' su' : '') + '" data-voce="' + esc(v.id) + '" data-esito="' + esito + '">' +
+      '<div class="riga-t"><label class="ck-flag"><input type="checkbox" data-ck-flag' + (su ? ' checked' : '') +
+      ' aria-label="Su Trello: ' + esc(v.parametro) + '"><b>' + esc(v.parametro) + '</b></label>' +
+      '<span class="ck-destra">' +
+      // fonte testuale nel regolamento, per le voci confermate o da verificare
+      ((v.stato === 'confermato' || v.stato === 'da_verificare') && (v.citazioni || []).some(function (c) { return c && c.testo; })
+        ? '<button type="button" class="ck-info" data-ck-fonte aria-expanded="false" aria-haspopup="dialog" title="Fonte nel regolamento" aria-label="Fonte nel regolamento: ' + esc(v.parametro) + '">i</button>'
+        : '') +
+      '<span class="chip ' + STATI[se].k + '">' + STATI[se].nome + '</span></span></div>';
+    var chi = ck.da && (ck.commento || ck.testo) ? esc(ck.da) + (ck.il ? ', ' + esc(dataBreve(ck.il)) : '') : '';
+    var etichetta = esito === 'chiarito' ? 'Chiarito dal PM' : esito === 'da_chiarire' ? 'Ancora da chiarire' : '';
+    var commento = '<textarea data-ck-commento rows="2" aria-label="Commento del PM su ' + esc(v.parametro) + '">' + esc(ck.commento || '') + '</textarea>' +
+      '<p class="ck-stato">' + [etichetta, chi].filter(Boolean).join(' · ') + '</p>';
+    if (fissa) {
+      // Voce confermata: il testo si modifica o si completa direttamente. Il
+      // valore del regolamento resta nella voce (è quello verificato) e
+      // compare sotto quando il PM lo ha cambiato.
+      var originale = testoOriginale(v);
+      var testo = ck.testo || originale;
+      html += '<textarea data-ck-testo rows="' + Math.min(6, Math.ceil(testo.length / 95) + 1) + '" aria-label="Testo della voce ' + esc(v.parametro) + '">' + esc(testo) + '</textarea>' +
+        (ck.testo ? '<p class="det">Dal regolamento: ' + esc(originale) + '</p>' : '') +
+        (riferimenti(v) ? '<p class="det">' + esc(riferimenti(v)) + '</p>' : '') +
+        '<p class="ck-stato">' + (ck.testo ? 'Testo modificato · ' + chi : '') + '</p>';
+    } else {
+      html += (v.valore ? '<p class="det">Dal regolamento: ' + esc(conFonti(v.valore)) + (riferimenti(v) ? ' (' + esc(riferimenti(v)) + ')' : '') + '</p>' : '') +
+        (v.motivo && v.stato !== 'confermato' ? '<p class="det">' + esc(conFonti(v.motivo)) + '</p>' : '') + commento;
+    }
+    return html + '</div>';
+  }
+
+  function disegnaChecklist() {
+    chiudiFonte(false);
+    var voci = vociOrdinate();
+    $('checklist-corpo').innerHTML = stato.config.sezioni.map(function (sez) {
+      var proprie = voci.filter(function (v) { return v.sezione === sez.lettera; });
+      if (!proprie.length) return '';
+      var su = proprie.filter(vaSuTrello).length;
+      return '<section class="ck-sez" style="' + stileTinta(sez.lettera) + '"><h3><span class="lettera">' + sez.lettera + '</span>' + esc(sez.titolo) +
+        '<small>' + su + ' su ' + proprie.length + ' per Trello</small></h3>' + proprie.map(rigaChecklist).join('') + '</section>';
+    }).join('');
+    if (!$('checklist-bacheca').value && stato.scheda.trello && stato.scheda.trello.bacheca) {
+      $('checklist-bacheca').value = 'https://trello.com/b/' + stato.scheda.trello.bacheca;
+    }
+    disegnaRiepilogoChecklist();
+  }
+
+  function plurale(n, uno, molti) { return n + ' ' + (n === 1 ? uno : molti); }
+  function disegnaRiepilogoChecklist(errore) {
+    var voci = stato.scheda.voci;
+    var su = voci.filter(vaSuTrello);
+    var conf = su.filter(function (v) { return statoEffettivo(v) === 'confermato'; }).length;
+    var escluse = voci.filter(function (v) { return v.checklist && v.checklist.escludi && fissaInChecklist(v); }).length;
+    var daChiarire = voci.filter(function (v) { return !fissaInChecklist(v) && !vaSuTrello(v) && v.checklist && v.checklist.commento; }).length;
+    var testo = 'Con il flag: ' + plurale(su.length, 'voce', 'voci') + ' (' + plurale(conf, 'confermata', 'confermate') + ', ' + plurale(su.length - conf, 'chiarita', 'chiarite') + ' dal PM)' +
+      (escluse ? ' · ' + plurale(escluse, 'confermata esclusa', 'confermate escluse') : '') +
+      (daChiarire ? ' · ' + plurale(daChiarire, 'commentata ancora da chiarire', 'commentate ancora da chiarire') : '') + '.';
+    var t = stato.scheda.trello || {};
+    if (t.approvata) testo += ' Ultima approvazione: ' + (t.approvata.da || '') + ', ' + dataBreve(t.approvata.il) + '.';
+    var el = $('checklist-riepilogo');
+    el.textContent = errore || testo;
+    el.classList.toggle('errore', Boolean(errore));
+  }
+
+  function mostraVista(vista) {
+    stato.vista = vista;
+    var ck = vista === 'checklist';
+    $('checklist').hidden = !ck;
+    $('cards').hidden = ck;
+    $('piede').hidden = ck;
+    $('nav').hidden = ck;
+    $('filtri').hidden = ck;
+    $('cambia-vista').textContent = ck ? 'Vedi le schede A-J' : 'Torna alla checklist';
+    if (ck) disegnaChecklist();
+  }
+  $('cambia-vista').addEventListener('click', function () {
+    mostraVista(stato.vista === 'checklist' ? 'schede' : 'checklist');
+    window.scrollTo(0, 0);
+  });
+
+  function salvaCommento(v, testo) {
+    var ck = v.checklist || {};
+    ck.commento = testo;
+    ck.da = stato.utente;
+    ck.il = adesso();
+    v.checklist = ck;
+    if (v.chiarimento && v.chiarimento.origine === 'checklist') {
+      v.chiarimento.valore = testo;
+      v.chiarimento.da = stato.utente;
+      v.chiarimento.il = ck.il;
+    }
+  }
+  function togliChiarimentoChecklist(v) {
+    if (v.chiarimento && v.chiarimento.origine === 'checklist') {
+      v.chiarimento = null;
+      registraInChat(v.id, 'sistema', 'Chiarimento della checklist ritirato da ' + stato.utente + '.');
+    }
+  }
+  function pulisciChecklist(v) {
+    var ck = v.checklist;
+    if (ck && !ck.commento && !ck.escludi && !ck.testo) delete v.checklist;
+  }
+  // testo della voce prima delle modifiche del PM nella checklist
+  function testoOriginale(v) {
+    return statoEffettivo(v) === 'chiarito' ? String(v.chiarimento.valore || '') : conFonti(v.valore);
+  }
+
+  function cambiaFlag(v, acceso, box) {
+    if (fissaInChecklist(v)) {
+      v.checklist = v.checklist || {};
+      v.checklist.escludi = !acceso;
+      v.checklist.da = stato.utente;
+      v.checklist.il = adesso();
+      pulisciChecklist(v);
+    } else if (acceso) {
+      var testo = box.querySelector('textarea').value.trim();
+      if (!testo) {
+        box.querySelector('[data-ck-flag]').checked = false;
+        disegnaRiepilogoChecklist('Per inserire «' + v.parametro + '» su Trello scrivi prima nel commento come si chiarisce.');
+        box.querySelector('textarea').focus();
+        return;
+      }
+      salvaCommento(v, testo);
+      v.checklist.esito = 'chiarito';
+      v.chiarimento = { tipo: 'chiarito', valore: testo, fonte: 'Commento del PM nella checklist', origine: 'checklist', da: stato.utente, il: adesso() };
+      registraInChat(v.id, 'sistema', 'Chiarito dalla checklist da ' + stato.utente + ': ' + testo);
+    } else {
+      togliChiarimentoChecklist(v);
+      if (v.checklist) v.checklist.esito = v.checklist.commento ? 'da_chiarire' : null;
+      pulisciChecklist(v);
+    }
+    segnaModifica();
+    box.outerHTML = rigaChecklist(v);
+    disegnaRiepilogoChecklist();
+  }
+
+  // ── Fonte testuale: piccolo riquadro sotto il pulsante "i" ──────────────
+  var fonteAperta = null; // pulsante che ha aperto il riquadro
+  function chiudiFonte(rimettiFuoco) {
+    var box = $('ck-fonte');
+    if (box) box.hidden = true;
+    if (fonteAperta) {
+      fonteAperta.setAttribute('aria-expanded', 'false');
+      if (rimettiFuoco && document.body.contains(fonteAperta)) fonteAperta.focus();
+    }
+    fonteAperta = null;
+  }
+  function apriFonte(v, bottone) {
+    var box = $('ck-fonte');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ck-fonte';
+      box.className = 'ck-fonte';
+      box.setAttribute('role', 'dialog');
+      box.hidden = true;
+      document.body.appendChild(box);
+      box.addEventListener('click', function (e) { if (e.target.closest('[data-chiudi-fonte]')) chiudiFonte(true); });
+    }
+    box.setAttribute('aria-label', 'Fonte nel regolamento: ' + v.parametro);
+    box.innerHTML = '<header><span>Fonte nel regolamento</span><button type="button" class="ck-chiudi" data-chiudi-fonte aria-label="Chiudi">×</button></header>' +
+      (v.citazioni || []).filter(function (c) { return c && c.testo; }).map(function (c) {
+        return '<blockquote>' + esc(c.testo) + '</blockquote>' + origine(c);
+      }).join('');
+    box.hidden = false;
+    // sotto il pulsante, allineato a destra; sopra se in basso non c'è spazio
+    var r = bottone.getBoundingClientRect();
+    var larga = box.offsetWidth, alta = box.offsetHeight;
+    var sinistra = Math.max(16, Math.min(r.right - larga, document.documentElement.clientWidth - larga - 16));
+    var sotto = r.bottom + 8 + alta < window.innerHeight - 90;
+    box.style.left = (sinistra + window.scrollX) + 'px';
+    box.style.top = ((sotto ? r.bottom + 8 : Math.max(8, r.top - 8 - alta)) + window.scrollY) + 'px';
+    bottone.setAttribute('aria-expanded', 'true');
+    fonteAperta = bottone;
+    box.querySelector('.ck-chiudi').focus({ preventScroll: true });
+  }
+  $('checklist-corpo').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ck-fonte]');
+    if (!b) return;
+    var aperto = fonteAperta === b;
+    chiudiFonte(false);
+    if (!aperto) apriFonte(voce(b.closest('.ck-voce').getAttribute('data-voce')), b);
+  });
+  document.addEventListener('click', function (e) {
+    if (fonteAperta && !e.target.closest('#ck-fonte') && !e.target.closest('[data-ck-fonte]')) chiudiFonte(false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && fonteAperta) chiudiFonte(true); });
+
+  $('checklist-corpo').addEventListener('change', function (e) {
+    var box = e.target.closest('.ck-voce');
+    var v = box && voce(box.getAttribute('data-voce'));
+    if (!v) return;
+    if (e.target.matches('[data-ck-flag]')) { cambiaFlag(v, e.target.checked, box); return; }
+    if (e.target.matches('[data-ck-testo]')) {
+      // testo modificato di una voce confermata; uguale all'originale o vuoto = nessuna modifica
+      var nuovo = e.target.value.trim();
+      v.checklist = v.checklist || {};
+      if (!nuovo || nuovo === testoOriginale(v).trim()) delete v.checklist.testo;
+      else { v.checklist.testo = nuovo; v.checklist.da = stato.utente; v.checklist.il = adesso(); }
+      pulisciChecklist(v);
+      segnaModifica();
+      box.outerHTML = rigaChecklist(v);
+      disegnaRiepilogoChecklist();
+      return;
+    }
+    if (e.target.matches('[data-ck-commento]')) {
+      var testo = e.target.value.trim();
+      if (fissaInChecklist(v)) {
+        // voce confermata: il commento si aggiunge, lo stato non cambia
+        salvaCommento(v, testo);
+      } else if (!testo && vaSuTrello(v)) {
+        // senza commento una voce non può restare chiarita dalla checklist
+        togliChiarimentoChecklist(v);
+        if (v.checklist) { v.checklist.commento = ''; v.checklist.esito = null; }
+      } else {
+        var eraChiarita = vaSuTrello(v);
+        salvaCommento(v, testo);
+        if (!eraChiarita) v.checklist.esito = testo ? 'da_chiarire' : null;
+      }
+      pulisciChecklist(v);
+      segnaModifica();
+      box.outerHTML = rigaChecklist(v);
+      disegnaRiepilogoChecklist();
+    }
+  });
+
+  // Approvazione: il servizio accorpa le voci con il flag nelle schede
+  // standard della bacheca e scrive (o sovrascrive) il blocco dell'app.
+  var trelloInCorso = false;
+  $('checklist-approva').addEventListener('click', async function () {
+    if (!stato.scheda || trelloInCorso) return;
+    var bacheca = idBacheca($('checklist-bacheca').value);
+    if (!bacheca) { disegnaRiepilogoChecklist('Incolla l\'indirizzo della bacheca Trello della commessa (https://trello.com/b/…).'); $('checklist-bacheca').focus(); return; }
+    var s = stato.scheda;
+    var stessa = s.trello && s.trello.bacheca === bacheca;
+    var precedenti = (stessa && s.trello.carte) || {};
+    var blocchiPrecedenti = (stessa && s.trello.blocchi) || {};
+    var su = s.voci.filter(vaSuTrello);
+    var ok = await finestra({
+      titolo: 'Approvare la checklist?',
+      testo: 'Sulla bacheca Trello verranno scritte ' + plurale(su.length, 'voce', 'voci') + ' con il flag, accorpate nelle schede standard (Altezze, Soppalchi, Appendimenti…). Il testo già scritto a mano nelle schede resta com\'è; la parte scritta dall\'app viene sostituita a ogni approvazione.',
+      si: 'Approva e scrivi',
+      no: 'Annulla'
+    });
+    if (!ok) return;
+    var bottone = $('checklist-approva');
+    trelloInCorso = true;
+    bottone.disabled = true;
+    bottone.textContent = 'Scrittura su Trello…';
+    $('checklist-riepilogo').textContent = 'Scrittura su Trello in corso…';
+    try {
+      var r = await chiama('/api/trello', {
+        bacheca: bacheca,
+        precedenti: precedenti,
+        blocchiPrecedenti: blocchiPrecedenti,
+        // la bacheca prende il nome della fiera e il numero di commessa
+        fiera: $('campo-fiera').value.trim() || (s.fiera && s.fiera.nome) || '',
+        commessa: $('campo-commessa').value.trim(),
+        scheda: {
+          fonti: (s.fonti || []).map(function (f) { return { id: f.id, file: f.file, ruolo: f.ruolo }; }),
+          voci: su.map(function (v) {
+            return { id: v.id, sezione: v.sezione, parametro: v.parametro, stato: v.stato, valore: v.valore,
+              // a Trello vanno documento, pagina e paragrafo: il testo citato no
+              citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina, paragrafo: c.paragrafo || '' }; }),
+              chiarimento: v.chiarimento || null,
+              checklist: v.checklist && (v.checklist.commento || v.checklist.testo) ? { commento: v.checklist.commento || '', testo: v.checklist.testo || '', da: v.checklist.da || '' } : null };
+          })
+        }
+      });
+      s.trello = {
+        bacheca: bacheca,
+        carte: r.carte,
+        blocchi: r.blocchi,
+        schede: r.schede,
+        approvata: { da: stato.utente, il: adesso(), voci: r.voci, create: r.create, aggiornate: r.aggiornate, archiviate: r.archiviate }
+      };
+      segnaModifica();
+      disegnaRiepilogoChecklist();
+      var fatto = plurale(r.voci, 'voce scritta', 'voci scritte') + ' in ' + plurale(Object.keys(r.schede || {}).length, 'scheda', 'schede') + ' della bacheca: ' +
+        plurale(r.aggiornate, 'scheda aggiornata', 'schede aggiornate') + ', ' + plurale(r.create, 'creata', 'create') + ', ' + plurale(r.archiviate, 'archiviata', 'archiviate') + '.' +
+        (r.rinominata ? ' Bacheca rinominata «' + r.rinominata + '».' : '');
+      finestra(r.errore
+        ? { titolo: 'Trello aggiornato solo in parte', testo: r.errore + ' Fatto finora: ' + fatto + ' Riprova l\'approvazione: le schede già scritte vengono aggiornate, non duplicate.' }
+        : { titolo: 'Scritto su Trello', testo: fatto + ' Salva il file di lavoro per conservare il collegamento con la bacheca.' });
+    } catch (err) {
+      disegnaRiepilogoChecklist('Trello non aggiornato: ' + err.message);
+    } finally {
+      trelloInCorso = false;
+      bottone.disabled = false;
+      bottone.textContent = 'Approva e scrivi su Trello';
+    }
+  });
 
   // ── Documento di consegna ────────────────────────────────────────────────
   // Il documento di consegna è il Word generato dal servizio ("Salva Word").
@@ -2240,8 +2723,10 @@ dialog .riga { margin-top: 16px; }
           voci: s.voci.map(function (v) {
             return { id: v.id, sezione: v.sezione, parametro: v.parametro, stato: v.stato, valore: v.valore, motivo: v.motivo,
               // al documento vanno solo documento, pagina e paragrafo: il testo citato no
-              citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina, paragrafo: c.paragrafo || '' }; }), chiarimento: v.chiarimento || null };
-          })
+              citazioni: (v.citazioni || []).map(function (c) { return { fonte: c.fonte, pagina: c.pagina, paragrafo: c.paragrafo || '' }; }), chiarimento: v.chiarimento || null,
+              checklist: v.checklist && (v.checklist.commento || v.checklist.escludi || v.checklist.testo) ? { commento: v.checklist.commento || '', testo: v.checklist.testo || '', esito: v.checklist.esito || null, escludi: Boolean(v.checklist.escludi), da: v.checklist.da || '', il: v.checklist.il || '' } : null };
+          }),
+          trello: s.trello && s.trello.approvata ? { approvata: s.trello.approvata } : null
         }
       };
       var risposta;

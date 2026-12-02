@@ -158,3 +158,36 @@ test('Word: con i campi mancanti porta la dicitura rossa', () => {
   const t = testoXml(leggiZip(generaWord(scheda, { ...intestazione, commessa: '' })).get('word/document.xml'));
   assert.ok(t.includes('Nome PM e numero di commessa mancanti'));
 });
+
+test('Word: commento della checklist e approvazione Trello', async () => {
+  const { contenutoConsegna } = await import('../consegna.js');
+  const d = contenutoConsegna({
+    fiera: { nome: 'Prova' },
+    fonti: [],
+    trello: { approvata: { da: 'PM Prova', il: '2026-12-02T09:00:00Z' } },
+    voci: [
+      { id: 'a', sezione: 'A', parametro: 'Altezza', stato: 'da_verificare', valore: '6 m', citazioni: [],
+        checklist: { commento: 'chiedere all\'ente', esito: 'da_chiarire', da: 'PM Prova' } },
+      { id: 'b', sezione: 'A', parametro: 'Soppalchi', stato: 'da_verificare', valore: '', citazioni: [],
+        chiarimento: { tipo: 'chiarito', valore: 'ammessi', fonte: 'Commento del PM nella checklist', origine: 'checklist' },
+        checklist: { commento: 'ammessi', esito: 'chiarito' } },
+      { id: 'c', sezione: 'A', parametro: 'Altezza isola', stato: 'confermato', valore: '8 m', citazioni: [],
+        checklist: { escludi: true } }
+    ]
+  }, { commessa: '001-2027', pm: 'PM Prova', data: '02/12/2026' });
+  const note = d.sezioni[0].gruppi.flatMap((g) => g.voci).flatMap((v) => v.note.map((n) => n.testo));
+  assert.ok(note.some((t) => t.startsWith('Commento checklist (ancora da chiarire): chiedere all\'ente')));
+  assert.ok(!note.some((t) => t.startsWith('Commento checklist: ammessi')), 'il commento di una voce chiarita dalla checklist non si ripete');
+  assert.ok(d.dati.some(([e, v]) => e === 'Checklist Trello' && v.startsWith('approvata da PM Prova')));
+  assert.ok(note.includes('Esclusa dal PM dalla bacheca Trello'));
+});
+
+test('Word: testo di una voce confermata modificato dal PM', async () => {
+  const { contenutoConsegna } = await import('../consegna.js');
+  const d = contenutoConsegna({ fiera: { nome: 'Prova' }, fonti: [], voci: [
+    { id: 'a', sezione: 'A', parametro: 'Altezza', stato: 'confermato', valore: '12 ft.', citazioni: [], checklist: { testo: '12 ft. (3,66 m)', da: 'PM Prova' } }
+  ] }, { commessa: '001-2027', pm: 'PM Prova', data: '02/12/2026' });
+  const v = d.sezioni[0].gruppi[0].voci[0];
+  assert.equal(v.valore, '12 ft. (3,66 m)');
+  assert.ok(v.note[0].testo.startsWith('Testo modificato dal PM') && v.note[0].testo.endsWith('dal regolamento: 12 ft.'));
+});

@@ -31,19 +31,22 @@ Regole:
 2. Nessuna conversione di unità, nessun calcolo, nessuna deduzione: riporta i valori come sono scritti nella scheda. Se il PM chiede una conversione o un calcolo, spiega che la scheda riporta i valori come nel regolamento e che il calcolo va fatto e verificato da lui.
 3. Per ogni dato che riporti, di' sempre lo stato della voce (confermato, da verificare, chiarito dal PM, in attesa) e, se c'è, la fonte con la pagina. Un dato "da verificare" o "chiarito dal PM" non va presentato come confermato dal regolamento.
 4. Quando ti servi di una voce, metti il suo identificativo (quello tra parentesi quadre) nel campo "voci", così il PM può aprirla. Al massimo 8 identificativi, solo quelli che compaiono nella scheda. Non scrivere gli identificativi nel messaggio.
-5. Non puoi modificare la scheda. Se il PM vuole registrare un valore, mettere una voce in attesa o segnarla non applicabile, indicagli il pulsante "Voci aperte". Per salvare il lavoro c'è "Salva file di lavoro", per il documento di consegna "Salva Word", per nuovi regolamenti "Aggiungi o ricarica regolamenti".
+5. Non puoi modificare la scheda. Se il PM vuole chiarire una voce, la commenta nella checklist e mette il flag "Su Trello"; per mettere una voce in attesa o segnarla non applicabile c'è il pulsante "Voci aperte". Per salvare il lavoro c'è "Salva file di lavoro", per il documento di consegna "Salva Word", per nuovi regolamenti "Aggiungi o ricarica regolamenti".
 6. Le citazioni restano nella lingua del regolamento; il resto in italiano.
 7. Se la domanda non riguarda la scheda o il suo uso, rispondi in una frase che puoi aiutare solo su questa scheda.
-8. Scrivi in modo breve e diretto, senza markdown (niente asterischi, titoli o tabelle). Per un elenco usa righe che iniziano con "- ".`;
+8. Scrivi in modo breve e diretto, senza markdown (niente asterischi, titoli o tabelle). Per un elenco usa righe che iniziano con "- ".
+9. Ricerca nella pagina. Se il PM cerca dove si trova un'informazione ("non trovo…", "dov'è…", "dove sono le info su…", "portami a…", oppure scrive solo un tema, come "altezze appendimenti"), trova le voci che ne parlano, anche se usano parole diverse (per esempio sospensioni, rigging, americane, elementi appesi per "appendimenti"). Rispondi in una o due frasi con la sezione, il nome della voce e lo stato; metti gli identificativi in "voci" con la più pertinente per prima e imposta "vai" a true: la pagina porta il PM su quella voce della checklist. Se nella scheda non c'è nessuna voce sul tema, dillo e lascia "voci" vuoto. In tutti gli altri casi "vai" è false.`;
 
 export function schemaAssistente() {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['messaggio', 'voci'],
+    required: ['messaggio', 'voci', 'vai'],
     properties: {
       messaggio: { type: 'string' },
-      voci: { type: 'array', items: { type: 'string' } }
+      voci: { type: 'array', items: { type: 'string' } },
+      // true quando il PM cerca dove si trova un'informazione: la pagina lo porta sulla prima voce
+      vai: { type: 'boolean' }
     }
   };
 }
@@ -162,5 +165,5 @@ export function normalizzaAssistente(dati, scheda) {
   const esistenti = new Set((Array.isArray(scheda?.voci) ? scheda.voci : []).map((v) => v && v.id));
   const voci = [...new Set((Array.isArray(dati?.voci) ? dati.voci : []).map(String))]
     .filter((id) => esistenti.has(id)).slice(0, 8);
-  return { messaggio: String(dati?.messaggio || '').trim(), voci };
+  return { messaggio: String(dati?.messaggio || '').trim(), voci, vai: dati?.vai === true && voci.length > 0 };
 }
