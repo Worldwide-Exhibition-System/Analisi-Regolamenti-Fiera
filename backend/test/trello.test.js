@@ -99,7 +99,10 @@ test('descrizione troppo lunga: si accorcia restando entro il limite', () => {
 });
 
 // Trello finto: registra le chiamate e tiene schede e commenti in memoria
-function trelloFinto({ carte } = {}) {
+function trelloFinto({ carte, etichette } = {}) {
+  etichette = etichette || [
+    { id: 'LG', name: '', color: 'green' }, { id: 'LY', name: '', color: 'yellow' }, { id: 'LR', name: '', color: 'red' }
+  ];
   const liste = [
     { id: 'L0', name: 'INFORMAZIONI PER PROGETTAZIONE' }, { id: 'L1', name: 'INFO FIERA' },
     { id: 'L2', name: 'DOCUMENTI FIERA' }, { id: 'L3', name: 'SERVIZI FIERA' }
@@ -129,13 +132,25 @@ function trelloFinto({ carte } = {}) {
     let dati = {};
     if (opz.method === 'GET' && /^\/boards\/[^/]+\?/.test(percorso)) dati = { name: 'Bacheca', closed: false };
     else if (percorso.includes('/lists')) dati = liste;
+    else if (opz.method === 'GET' && percorso.includes('/labels')) dati = etichette;
+    else if (opz.method === 'POST' && /^\/boards\/[^/]+\/labels$/.test(percorso)) { dati = { id: 'E' + (++n) }; etichette.push({ id: dati.id, ...corpo }); }
+    else if (opz.method === 'POST' && /\/idLabels$/.test(percorso)) { const c = carte.find((x) => x.id === percorso.split('/')[2]); c.idLabels = [...(c.idLabels || []), corpo.value]; }
+    else if (opz.method === 'DELETE' && percorso.includes('/idLabels/')) { const [, , id, , l] = percorso.split('/'); const c = carte.find((x) => x.id === id); c.idLabels = (c.idLabels || []).filter((x) => x !== l); }
     else if (percorso.includes('/cards/open')) dati = carte.filter((c) => !c.closed).map((c) => ({ ...c }));
     else if (opz.method === 'POST' && percorso === '/cards') { dati = { id: 'N' + (++n) }; carte.push({ id: dati.id, name: corpo.name, desc: corpo.desc, idList: corpo.idList, due: null }); }
-    else if (opz.method === 'POST' && percorso.endsWith('/actions/comments')) dati = { id: 'A' + (++n) };
+    else if (opz.method === 'POST' && percorso.endsWith('/actions/comments')) {
+      dati = { id: 'A' + (++n) };
+      const c = carte.find((x) => x.id === percorso.split('/')[2]);
+      c.badges = { comments: ((c.badges && c.badges.comments) || 0) + 1 };
+    }
+    else if (opz.method === 'DELETE' && percorso.endsWith('/comments')) {
+      const c = carte.find((x) => x.id === percorso.split('/')[2]);
+      c.badges = { comments: Math.max(0, ((c.badges && c.badges.comments) || 0) - 1) };
+    }
     else if (opz.method === 'PUT' && /^\/cards\/[^/]+$/.test(percorso)) Object.assign(carte.find((x) => x.id === percorso.split('/')[2]), corpo);
     return { ok: true, status: 200, text: async () => JSON.stringify(dati) };
   };
-  return { fetchFn, chiamate, carte, per: (id) => carte.find((c) => c.id === id) };
+  return { fetchFn, chiamate, carte, etichette, per: (id) => carte.find((c) => c.id === id) };
 }
 
 const scrivi = (t, s, prima = {}, nomeBacheca = '') => scriviSuTrello({ bacheca: 'WqiUATR3', schede: preparaSchede(s), precedenti: prima.carte, blocchi: prima.blocchi, nomeBacheca, key: 'k', token: 't', fetchFn: t.fetchFn });
@@ -259,4 +274,59 @@ test('voce confermata con il testo modificato dal PM: su Trello il testo del PM'
   const [alt] = preparaSchede({ fonti: scheda.fonti, voci: [v] });
   const { desc } = conBlocco('', alt);
   assert.match(desc, /^\*\*Altezza massima - stand a isola\*\* · Confermato, testo modificato da Marianna Bucchi\n6 m, pedana inclusa\n— Regolamento tecnico 2027, p\. 12/);
+});
+
+test('etichetta della scheda: verde con un commento, rossa senza', async () => {
+  const t = trelloFinto();
+  t.per('SOP').badges = { comments: 2 }; // commenti scritti a mano su SOPPALCHI
+  t.per('SOP').idLabels = ['LR'];
+  t.per('APP').idLabels = ['LY']; // altro colore: resta e si aggiunge il rosso
+  const esito = await scrivi(t, scheda);
+  assert.equal(esito.errore, null);
+  assert.deepEqual(t.per('ALT').idLabels, ['LG']); // commento del PM scritto dall'app
+  assert.deepEqual(t.per('SOP').idLabels, ['LG']); // il rosso si toglie
+  assert.deepEqual(t.per('APP').idLabels, ['LY', 'LR']);
+  assert.deepEqual(t.per('TSM').idLabels, ['LR']);
+  assert.deepEqual(t.carte.find((c) => c.name === 'SCADENZE').idLabels, ['LR']);
+  assert.equal(t.per('TMO').idLabels, undefined); // scheda non scritta: non si tocca
+  assert.equal(esito.colori, 5);
+  // seconda approvazione senza cambi: niente da cambiare
+  const t2 = trelloFinto({ carte: t.carte, etichette: t.etichette });
+  const due = await scrivi(t2, scheda, esito);
+  assert.equal(due.colori, 0);
+  assert.ok(!t2.chiamate.some((c) => c.percorso.includes('/idLabels')));
+});
+
+test('etichetta: un verde senza commenti diventa rosso; manca il colore sulla bacheca → si crea', async () => {
+  const t = trelloFinto({ etichette: [{ id: 'LV', name: 'Fatto', color: 'green_dark' }] });
+  t.per('SOP').idLabels = ['LV'];
+  await scrivi(t, scheda);
+  const rosso = () => t.etichette.find((e) => e.color === 'red').id;
+  assert.deepEqual(t.per('SOP').idLabels, [rosso()]);
+  const creata = t.chiamate.filter((c) => c.metodo === 'POST' && c.percorso === '/boards/WqiUATR3/labels');
+  // rosso e verde senza nome, creati una volta sola e riusati sulle altre schede
+  assert.deepEqual(creata.map((c) => c.corpo.color).sort(), ['green', 'red']);
+  assert.ok(creata.every((c) => c.corpo.name === ''));
+  const verde = t.etichette.find((e) => e.color === 'green').id;
+  assert.deepEqual(t.per('ALT').idLabels, [verde]);
+});
+
+test('etichetta torna rossa se il commento sparisce o la scheda resta vuota', async () => {
+  const t = trelloFinto();
+  t.per('SOP').badges = { comments: 1 }; // commento scritto a mano
+  const prima = await scrivi(t, scheda);
+  assert.deepEqual(t.per('ALT').idLabels, ['LG']);
+  assert.deepEqual(t.per('SOP').idLabels, ['LG']);
+  // seconda approvazione: tolti i flag delle sezioni A e B
+  const ridotta = { ...scheda, voci: scheda.voci.filter((v) => !['A', 'B'].includes(v.sezione)) };
+  const t2 = trelloFinto({ carte: t.carte, etichette: t.etichette });
+  const esito = await scrivi(t2, ridotta, prima);
+  assert.equal(esito.errore, null);
+  // ALTEZZE: testo del PM ancora lì, ma il commento dell'app è stato tolto
+  assert.equal(t2.per('ALT').desc, 'Testo scritto dal PM.');
+  assert.deepEqual(t2.per('ALT').idLabels, ['LR']);
+  // SOPPALCHI: ha ancora il commento scritto a mano, ma la scheda è vuota
+  assert.equal(t2.per('SOP').desc, '');
+  assert.deepEqual(t2.per('SOP').idLabels, ['LR']);
+  assert.equal(esito.colori, 2);
 });

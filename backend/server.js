@@ -359,7 +359,7 @@ app.post('/api/trello', controlliApi, async (req, res, next) => {
       blocchi: blocchiPrecedenti && typeof blocchiPrecedenti === 'object' ? blocchiPrecedenti : {},
       key: TRELLO_KEY, token: TRELLO_TOKEN
     });
-    console.log(`[trello] ${esito.voci} voci in ${schede.length} schede · ${esito.create} create · ${esito.aggiornate} aggiornate · ${esito.archiviate} archiviate${esito.errore ? " · interrotto" : ""}`);
+    console.log(`[trello] ${esito.voci} voci in ${schede.length} schede · ${esito.create} create · ${esito.aggiornate} aggiornate · ${esito.archiviate} archiviate · ${esito.colori} etichette${esito.errore ? " · interrotto" : ""}`);
     res.json(esito);
   } catch (err) {
     next(err);

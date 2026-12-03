@@ -16,7 +16,9 @@
 // precedente (`blocchi`) e lo cerca nella descrizione. I blocchi con il
 // contrassegno delle versioni precedenti si riconoscono ancora e si tolgono. Il commento del PM su una voce diventa un
 // commento Trello della scheda e si sovrascrive. Le schede "una per voce"
-// della versione precedente vengono archiviate.
+// della versione precedente vengono archiviate. Le schede toccate dall'app
+// prendono l'etichetta verde se hanno almeno un commento, rossa se non ne
+// hanno o sono vuote.
 //
 // Chiave e token (TRELLO_KEY, TRELLO_TOKEN) restano sul servizio. Nulla resta
 // sul server.
@@ -309,7 +311,7 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
   if (mancanti.length) throw new ErroreTrello(`Sulla bacheca ${mancanti.length > 1 ? 'mancano le liste' : 'manca la lista'} ${mancanti.join(' e ')}.`, 'struttura');
   if (!idLista.documenti) idLista.documenti = idLista.info;
 
-  const aperte = await chiama('GET', `/boards/${encodeURIComponent(bacheca)}/cards/open?fields=name,desc,idList,due,pos`);
+  const aperte = await chiama('GET', `/boards/${encodeURIComponent(bacheca)}/cards/open?fields=name,desc,idList,due,pos,idLabels,badges`);
   aperte.sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
   const vecchie = aperte.filter((c) => RE_VECCHIA.test(String(c.desc || '')));
   const utilizzabili = aperte.filter((c) => !vecchie.includes(c));
@@ -322,7 +324,13 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
   }
   for (const c of utilizzabili) for (const x of blocchiPresenti(c.desc)) if (!conBloccoDi.has(x.gruppo)) conBloccoDi.set(x.gruppo, { carta: c, creata: x.creata, testo: '' });
 
-  const esito = { carte: {}, blocchi: {}, schede: {}, voci: 0, create: 0, aggiornate: 0, archiviate: 0, rinominata: null, errore: null };
+  const esito = { carte: {}, blocchi: {}, schede: {}, voci: 0, create: 0, aggiornate: 0, archiviate: 0, colori: 0, rinominata: null, errore: null };
+  // Commenti presenti su ogni scheda (di chiunque), per il colore dell'etichetta
+  const commentiSu = new Map(aperte.map((c) => [c.id, Number(c.badges && c.badges.comments) || 0]));
+  const piuCommenti = (id, n) => commentiSu.set(id, Math.max(0, (commentiSu.get(id) || 0) + n));
+  // Schede di cui aggiornare il colore: quelle in cui l'app scrive, toglie il
+  // suo blocco o cancella un suo commento
+  const daColorare = new Set();
   const create = new Set();
   const cambiate = new Set();
   const daScrivere = new Set(schede.map((s) => s.gruppo));
@@ -337,7 +345,7 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
     const standard = utilizzabili.find((c) => c.idList === lista && g.riconosci.some((re) => re.test(normale(c.name))));
     if (standard) return { carta: standard, creata: false };
     const nuova = await chiama('POST', '/cards', { idList: lista, name: g.nome, desc: '', pos: 'bottom' });
-    const carta = { id: nuova.id, name: g.nome, desc: '', idList: lista, due: null };
+    const carta = { id: nuova.id, name: g.nome, desc: '', idList: lista, due: null, idLabels: [], badges: { comments: 0 } };
     utilizzabili.push(carta);
     create.add(carta.id);
     const x = { carta, creata: true, testo: '' };
@@ -387,6 +395,7 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
           collegamento.commento = prima.commento;
         } else {
           collegamento.commento = (await chiama('POST', `/cards/${carta.id}/actions/comments`, { text: c.testo })).id;
+          piuCommenti(carta.id, 1);
         }
         esito.carte[c.voce] = collegamento;
       }
@@ -397,6 +406,8 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
       if (esito.carte[voce] || !p || !p.commento || !utilizzabili.some((c) => c.id === p.carta)) continue;
       try {
         await chiama('DELETE', `/cards/${p.carta}/actions/${p.commento}/comments`);
+        piuCommenti(p.carta, -1);
+        daColorare.add(p.carta);
       } catch (err) {
         if (!(err instanceof ErroreTrello) || err.codice !== 'non_trovata') throw err;
       }
@@ -414,6 +425,7 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
         await chiama('PUT', `/cards/${carta.id}`, { desc });
         carta.desc = desc;
         cambiate.add(carta.id);
+        daColorare.add(carta.id);
       }
     }
 
@@ -421,6 +433,37 @@ export async function scriviSuTrello({ bacheca, schede, precedenti = {}, blocchi
     for (const c of vecchie) {
       await chiama('PUT', `/cards/${c.id}`, { closed: true });
       esito.archiviate++;
+    }
+
+    // Colore dell'etichetta: verde se la scheda ha almeno un commento e una
+    // descrizione, rosso se non ha commenti o è vuota (attività non
+    // iniziata). Le etichette di altri colori restano come sono.
+    for (const id of Object.values(esito.schede)) daColorare.add(id);
+    if (daColorare.size) {
+      const etichette = await chiama('GET', `/boards/${encodeURIComponent(bacheca)}/labels?fields=name,color&limit=1000`) || [];
+      const famiglia = (id) => {
+        const e = etichette.find((x) => x.id === id);
+        return e && /^green/.test(e.color || '') ? 'verde' : e && /^red/.test(e.color || '') ? 'rosso' : null;
+      };
+      const etichettaDi = async (colore) => {
+        const trovata = etichette.find((x) => x.color === colore && !String(x.name || '').trim()) || etichette.find((x) => x.color === colore);
+        if (trovata) return trovata.id;
+        const nuova = await chiama('POST', `/boards/${encodeURIComponent(bacheca)}/labels`, { name: '', color: colore });
+        etichette.push({ id: nuova.id, name: '', color: colore });
+        return nuova.id;
+      };
+      for (const id of daColorare) {
+        const carta = utilizzabili.find((c) => c.id === id);
+        if (!carta || carta.closed) continue;
+        const attuali = Array.isArray(carta.idLabels) ? carta.idLabels : [];
+        const verdi = attuali.filter((x) => famiglia(x) === 'verde');
+        const rosse = attuali.filter((x) => famiglia(x) === 'rosso');
+        const [giusto, giuste, sbagliate] = (commentiSu.get(id) || 0) > 0 && String(carta.desc || '').trim() ? ['green', verdi, rosse] : ['red', rosse, verdi];
+        let cambiata = false;
+        if (!giuste.length) { await chiama('POST', `/cards/${id}/idLabels`, { value: await etichettaDi(giusto) }); cambiata = true; }
+        for (const x of sbagliate) { await chiama('DELETE', `/cards/${id}/idLabels/${x}`); cambiata = true; }
+        if (cambiata) { esito.colori++; cambiate.add(id); }
+      }
     }
   } catch (err) {
     if (!(err instanceof ErroreTrello)) throw err;
