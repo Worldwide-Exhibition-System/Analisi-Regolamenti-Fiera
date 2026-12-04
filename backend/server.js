@@ -22,6 +22,7 @@ import { fondiVoci } from './fusione.js';
 import { rispondi, ErroreChat } from './chat.js';
 import { rispondiAssistente, ErroreAssistente } from './assistente.js';
 import { generaWord, ErroreConsegna } from './consegna.js';
+import { generaPdf } from './pdf.js';
 import { firma, firmaValida, ErroreFirma } from './firma.js';
 import { preparaSchede, scriviSuTrello, idBacheca, ErroreTrello } from './trello.js';
 
@@ -318,7 +319,26 @@ app.post('/api/fondi', controlliApi, (req, res, next) => {
 });
 
 // ── Documento di consegna ─────────────────────────────────────────────────
-// Documento di consegna in Word: il browser manda la scheda e i dati
+// PDF di consegna ("Salva PDF", dal 04/12/2026): il browser manda la scheda e
+// i dati dell'intestazione, il servizio restituisce il file. Nulla resta sul
+// server; nei log solo numeri.
+app.post('/api/pdf', controlliApi, async (req, res, next) => {
+  try {
+    const { scheda, intestazione, nomeFile } = req.body || {};
+    if (!scheda || typeof scheda !== 'object' || !Array.isArray(scheda.voci)) {
+      return res.status(400).json({ errore: 'Richiesta di documento di consegna non valida.' });
+    }
+    const pdf = await generaPdf(scheda, intestazione && typeof intestazione === 'object' ? intestazione : {});
+    const nome = (String(nomeFile || 'scheda_consegna').replace(/[^A-Za-z0-9_-]+/g, '').slice(0, 80) || 'scheda_consegna') + '.pdf';
+    console.log(`[pdf] ${scheda.voci.length} voci · ${Math.round(pdf.length / 1024)} KB`);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"`, 'Cache-Control': 'no-store' });
+    res.send(pdf);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Documento di consegna in Word (non più usato dalla pagina dal 04/12): il browser manda la scheda e i dati
 // dell'intestazione, il servizio restituisce il file. Nulla resta sul server;
 // nei log solo numeri.
 app.post('/api/word', controlliApi, (req, res, next) => {

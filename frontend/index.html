@@ -500,8 +500,8 @@ dialog .riga { margin-top: 16px; }
 .ck-piede input { flex: 1 1 280px; min-width: 0; font: 14px var(--font-body); color: var(--fg); background: var(--field); border: 1px solid var(--btn-line); border-radius: 8px; padding: 8px 10px; }
 .ck-esito { margin: 0; font-size: 13.5px; color: var(--muted); }
 .ck-esito.errore { color: var(--na); font-weight: 600; }
-.ck-sez h3 { margin: 14px 0 8px; font: 700 15px/1.2 var(--font-body); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-.ck-sez h3 .lettera { font: 700 20px/1 var(--font-display); color: hsl(var(--h) var(--s) 40%); }
+.ck-sez h3 { margin: 18px 0 10px; font: 700 18px/1.2 var(--font-body); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ck-sez h3 .lettera { font: 700 24px/1 var(--font-display); color: hsl(var(--h) var(--s) 40%); }
 .ck-sez h3 small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
 .ck-voce { border: 1px solid var(--btn-line); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 4px; }
 .ck-voce.su { border-color: color-mix(in srgb, var(--ok) 45%, var(--btn-line)); }
@@ -725,8 +725,6 @@ dialog .riga { margin-top: 16px; }
       <div id="stampa-testa" class="solo-stampa consegna"></div>
       <p class="eyebrow vista-eyebrow">WES · Scheda prescrizioni tecniche</p>
       <h1 id="titolo-fiera"></h1>
-      <p class="sub">Prescrizioni tecniche che vincolano la progettazione dello stand, una scheda per sezione.</p>
-      <ul class="facts" id="fatti"></ul>
       <div class="dati">
         <label>Fiera <input type="text" id="campo-fiera"></label>
         <label>Date <input type="text" id="campo-date" placeholder="es. 3-7 maggio 2027"></label>
@@ -744,14 +742,11 @@ dialog .riga { margin-top: 16px; }
       </ul>
     </header>
 
-    <div class="bar" role="navigation" aria-label="Sezioni e filtri">
-      <nav class="nav" id="nav" aria-label="Vai alla sezione"></nav>
-      <div class="filters" role="group" aria-label="Filtra per stato" id="filtri"></div>
+    <div class="bar" role="navigation" aria-label="Strumenti della scheda">
       <div class="tools">
         <button type="button" class="btn primary" id="apri-chat">Voci aperte</button>
         <button type="button" class="btn" id="salva">Salva file di lavoro</button>
-        <button type="button" class="btn" id="salva-word" title="Scarica il documento di consegna in Word">Salva Word</button>
-        <button type="button" class="btn" id="cambia-vista" title="Passa dalla checklist alle schede A-J e viceversa">Vedi le schede A-J</button>
+        <button type="button" class="btn" id="salva-pdf" title="Scarica il documento di consegna in PDF">Salva PDF</button>
         <span class="indicatore" id="indicatore" aria-live="polite"></span>
         <button type="button" class="btn" id="aggiungi">Aggiungi o ricarica regolamenti</button>
         <button type="button" class="btn" id="tema" title="Tema chiaro o scuro">Tema: automatico</button>
@@ -759,7 +754,7 @@ dialog .riga { margin-top: 16px; }
       </div>
     </div>
 
-    <!-- Checklist: la vista con cui si apre la scheda. Ogni voce ha il flag
+    <!-- Checklist: l'unica vista della scheda. Ogni voce ha il flag
          "Su Trello"; le confermate lo hanno già, le altre lo prendono quando
          il PM le chiarisce con un commento. -->
     <section class="checklist" id="checklist" aria-labelledby="checklist-t">
@@ -779,8 +774,6 @@ dialog .riga { margin-top: 16px; }
       </div>
     </section>
 
-    <main class="cards" id="cards"></main>
-    <p class="foot" id="piede"></p>
 
     <!-- ═══ Assistente virtuale: domande libere sulla scheda aperta ═══════════ -->
     <div class="assistente-box" id="assistente">
@@ -899,11 +892,9 @@ dialog .riga { margin-top: 16px; }
     non_applicabile: { k: 'nap', nome: 'Non applicabile', ordine: 5 }
   };
   var ORDINE_FILTRI = ['confermato', 'chiarito', 'da_verificare', 'in_attesa', 'non_specificato', 'non_applicabile'];
-  // Ordine dei pulsanti di filtro in alto: prima i tre stati dell'estrazione
-  var ORDINE_PULSANTI = ['confermato', 'da_verificare', 'non_specificato', 'chiarito', 'in_attesa', 'non_applicabile'];
   var RUOLI = { ente: 'Ente fiera', organizzatore: 'Organizzatore', altro: 'Altra fonte' };
 
-  var stato = { config: null, scheda: null, filtro: 'all', avvisi: [], sporca: false, utente: '' };
+  var stato = { config: null, scheda: null, avvisi: [], sporca: false, utente: '' };
 
   // ── Utilità ──────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
@@ -934,7 +925,6 @@ dialog .riga { margin-top: 16px; }
       lettore.readAsText(file, 'utf-8');
     });
   }
-  function slugCitazione(t) { return String(t || '').toLowerCase().replace(/[\s‐-―−-]+/g, ''); }
   function adesso() { return new Date().toISOString(); }
   function dataBreve(iso) {
     var d = new Date(iso);
@@ -1610,30 +1600,6 @@ dialog .riga { margin-top: 16px; }
     return '<span class="orig no">' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.paginaIndicata || c.pagina) + ' · ' + esc(perche) + '</span>';
   }
 
-  // Voci che condividono almeno una citazione: si segnalano a vicenda
-  function mappaDoppioni(voci) {
-    var perCitazione = {};
-    voci.forEach(function (v) {
-      (v.citazioni || []).forEach(function (c) {
-        var k = c.fonte + '|' + slugCitazione(c.testo);
-        (perCitazione[k] = perCitazione[k] || []).push(v);
-      });
-    });
-    var doppi = {};
-    Object.keys(perCitazione).forEach(function (k) {
-      var gruppo = perCitazione[k];
-      if (gruppo.length < 2) return;
-      gruppo.forEach(function (v) {
-        gruppo.forEach(function (w) {
-          if (w === v) return;
-          var l = doppi[v.id] = doppi[v.id] || [];
-          if (l.indexOf(w) < 0) l.push(w);
-        });
-      });
-    });
-    return doppi;
-  }
-
   function bloccoRisposta(v) {
     var c = v.chiarimento;
     var ck = v.checklist;
@@ -1652,34 +1618,6 @@ dialog .riga { margin-top: 16px; }
       '<span class="chi">' + esc(c.da || '') + (c.il ? ', ' + esc(dataBreve(c.il)) : '') + '</span></div>' + commento;
   }
 
-  function tessera(v, doppi) {
-    var se = statoEffettivo(v);
-    var st = STATI[se];
-    var anche = doppi[v.id] || [];
-    var html = '<article class="tile" data-st="' + st.k + '" id="voce-' + esc(v.id) + '">' +
-      '<h3>' + esc(v.parametro) + '</h3>' +
-      (v.valore ? '<p class="val">' + esc(conFonti(v.valore)) + '</p>' : '') +
-      // lo stato si legge dal gruppo e dal bordo della tessera: niente bollino ripetuto
-      (riferimenti(v) ? '<div class="meta"><span class="ref">' + esc(riferimenti(v)) + '</span></div>' : '') +
-      (se !== v.stato && eStato(v.stato) ? '<p class="det">Dal regolamento: ' + STATI[v.stato].nome + '</p>' : '') +
-      (v.motivo && v.stato !== 'confermato' ? '<p class="det">' + esc(conFonti(v.motivo)) + '</p>' : '') +
-      bloccoRisposta(v) +
-      (anche.length ? '<p class="det">Stessa citazione anche in: ' + anche.map(function (w) {
-        return '<a href="#voce-' + esc(w.id) + '">' + esc(w.parametro) + ' (' + esc(w.sezione) + ')</a>';
-      }).join(', ') + '</p>' : '');
-    if (v.citazioni && v.citazioni.length) {
-      html += '<details><summary>Citazione testuale</summary><div class="q">' + v.citazioni.map(function (c) {
-        return '<p>' + esc(c.testo) + origine(c) + '</p>';
-      }).join('') + '</div></details>';
-    }
-    if (v.stato !== 'confermato') {
-      html += '<div class="azioni-tile">' + (v.chiarimento
-        ? '<button type="button" class="btn piccolo" data-rispondi="' + esc(v.id) + '">Modifica risposta</button><button type="button" class="btn testo piccolo" data-annulla="' + esc(v.id) + '">Annulla risposta</button>'
-        : '<button type="button" class="btn piccolo" data-rispondi="' + esc(v.id) + '">Rispondi</button>') + '</div>';
-    }
-    return html + '</article>';
-  }
-
   function conteggi(voci) {
     var c = {};
     ORDINE_FILTRI.forEach(function (k) { c[k] = 0; });
@@ -1688,71 +1626,6 @@ dialog .riga { margin-top: 16px; }
   }
 
   function stileTinta(l) { var t = TINTE[l] || TINTE.V; return '--h:' + t[0] + ';--s:' + t[1] + '%'; }
-
-  function schedaSezione(sez, voci, doppi) {
-    var id = 'sez-' + sez.lettera.toLowerCase();
-    var stile = stileTinta(sez.lettera);
-    if (!voci.length) {
-      return '<section class="card vuota" id="' + id + '" data-sec="' + sez.lettera + '" style="' + stile + '" aria-labelledby="' + id + '-t">' +
-        '<header class="rail"><p class="letter" aria-hidden="true">' + sez.lettera + '</p><h2 id="' + id + '-t">' + esc(sez.titolo) + '</h2>' +
-        '<p class="rail-note">Nessuna voce estratta per questa sezione.</p></header></section>';
-    }
-    var c = conteggi(voci);
-    var ordinate = voci.map(function (v, i) { return { v: v, i: i }; }).sort(function (a, b) {
-      return (STATI[statoEffettivo(a.v)].ordine - STATI[statoEffettivo(b.v)].ordine) || (a.i - b.i);
-    }).map(function (x) { return x.v; });
-    var html = '<section class="card" id="' + id + '" data-sec="' + sez.lettera + '" style="' + stile + '" aria-labelledby="' + id + '-t">' +
-      // i conteggi per stato sono nei titoli dei gruppi, non sotto il titolo della sezione
-      '<header class="rail"><p class="letter" aria-hidden="true">' + sez.lettera + '</p><h2 id="' + id + '-t">' + esc(sez.titolo) + '</h2>' +
-      '</header><div class="body"><div class="tiles">';
-    var ultimo = null;
-    ordinate.forEach(function (v) {
-      var se = statoEffettivo(v);
-      var st = STATI[se];
-      if (st.k !== ultimo) {
-        html += '<div class="grp ' + st.k + '" data-st="' + st.k + '"><span class="gl ' + st.k + '"></span><b>' + st.nome + '</b><span>' + c[se] + '</span></div>';
-        ultimo = st.k;
-      }
-      html += tessera(v, doppi);
-    });
-    return html + '</div></div></section>';
-  }
-
-  function schedaPunti(voci) {
-    var aperte = voci.filter(function (v) { return statoEffettivo(v) === 'da_verificare'; });
-    var attesa = voci.filter(function (v) { return statoEffettivo(v) === 'in_attesa'; });
-    var non = voci.filter(function (v) { return statoEffettivo(v) === 'non_specificato'; });
-    var html = '<section class="card" id="sez-v" data-sec="V" style="' + stileTinta('V') + '" aria-labelledby="sez-v-t">' +
-      '<header class="rail"><p class="letter" aria-hidden="true">!</p><h2 id="sez-v-t">Punti da verificare</h2>' +
-      '<p class="rail-note">Le voci aperte di tutte le sezioni, con la causa del dubbio. Si chiudono una alla volta con "Voci aperte".</p></header>' +
-      '<div class="body"><div class="tiles">';
-    if (aperte.length) {
-      html += '<div class="grp chk" data-st="chk"><span class="gl chk"></span><b>Da verificare</b><span>' + aperte.length + '</span></div>';
-      aperte.forEach(function (v) {
-        html += '<article class="tile" data-st="chk"><h3><a href="#voce-' + esc(v.id) + '" style="color:inherit">' + esc(v.parametro) + '</a> · ' + esc(v.sezione) + '</h3>' +
-          '<p class="lab">Causa</p><p class="val">' + esc(conFonti(v.motivo) || 'Passaggio da verificare.') + '</p>' +
-          (v.valore ? '<p class="lab">Valore estratto</p><p class="val">' + esc(conFonti(v.valore)) + '</p>' : '') +
-          (riferimenti(v) ? '<div class="meta"><span class="ref">' + esc(riferimenti(v)) + '</span></div>' : '') +
-          '<div class="azioni-tile"><button type="button" class="btn piccolo" data-rispondi="' + esc(v.id) + '">Rispondi</button></div></article>';
-      });
-    }
-    if (attesa.length) {
-      html += '<div class="grp att" data-st="att"><span class="gl att"></span><b>In attesa</b><span>' + attesa.length + '</span></div>';
-      attesa.forEach(function (v) {
-        html += '<article class="tile" data-st="att"><h3><a href="#voce-' + esc(v.id) + '" style="color:inherit">' + esc(v.parametro) + '</a> · ' + esc(v.sezione) + '</h3>' +
-          bloccoRisposta(v) + '</article>';
-      });
-    }
-    if (non.length) {
-      html += '<div class="grp na" data-st="na"><span class="gl na"></span><b>Non specificato</b><span>' + non.length + '</span></div>' +
-        '<article class="tile wide" data-st="na"><h3>Parametri non specificati nelle fonti</h3>' +
-        '<p class="val">Da chiedere all\'ente fiera o all\'organizzatore.</p><ul class="pills">' +
-        non.map(function (v) { return '<li><a href="#voce-' + esc(v.id) + '">' + esc(v.parametro) + ' (' + esc(v.sezione) + ')</a></li>'; }).join('') +
-        '</ul></article>';
-    }
-    if (!aperte.length && !non.length && !attesa.length) html += '<p class="rail-note">Nessuna voce aperta.</p>';
-    return html + '</div></div></section>';
-  }
 
   function apriScheda() {
     var s = stato.scheda;
@@ -1763,7 +1636,6 @@ dialog .riga { margin-top: 16px; }
     $('campo-commessa').value = s.commessa && s.commessa.numero || '';
     $('campo-pm').value = s.commessa && s.commessa.pm || '';
     $('checklist-bacheca').value = '';
-    stato.vista = 'checklist';
     disegnaScheda();
   }
 
@@ -1771,11 +1643,6 @@ dialog .riga { margin-top: 16px; }
     var s = stato.scheda;
     if (!s) return;
     $('titolo-fiera').textContent = (s.fiera && s.fiera.nome) || 'Fiera';
-    var fatti = [];
-    if (s.fiera && s.fiera.date) fatti.push(s.fiera.date);
-    (s.fonti || []).forEach(function (f) { fatti.push((RUOLI[f.ruolo] || 'Fonte') + ': ' + f.file + ' (' + f.pagine + ' pp.)'); });
-    if (s.aggiornata && s.aggiornata.il) fatti.push('Ultimo intervento: ' + dataBreve(s.aggiornata.il) + (s.aggiornata.da ? ', ' + s.aggiornata.da : ''));
-    $('fatti').innerHTML = fatti.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('');
 
     $('avvisi-scheda').innerHTML = (stato.avvisi || []).map(function (a, i) {
       return '<div class="avviso' + (a.tipo === 'errore' ? ' errore' : '') + '"><b>' + esc(a.titolo) + '</b>' + esc(a.testo) +
@@ -1783,81 +1650,14 @@ dialog .riga { margin-top: 16px; }
         '<div class="riga" style="margin-top:6px"><button type="button" class="btn testo piccolo" data-chiudi-avviso="' + i + '">Chiudi avviso</button></div></div>';
     }).join('');
 
-    var doppi = mappaDoppioni(s.voci);
-    var sezioni = stato.config.sezioni;
-    $('cards').innerHTML = sezioni.map(function (sez) {
-      return schedaSezione(sez, s.voci.filter(function (v) { return v.sezione === sez.lettera; }), doppi);
-    }).join('') + schedaPunti(s.voci);
-
-    $('nav').innerHTML = sezioni.map(function (sez) {
-      return '<a class="nav-l" href="#sez-' + sez.lettera.toLowerCase() + '" data-sec="' + sez.lettera + '" style="' + stileTinta(sez.lettera) + '" aria-label="Sezione ' + sez.lettera + ': ' + esc(sez.titolo) + '"><span>' + sez.lettera + '</span></a>';
-    }).join('') + '<a class="nav-l" href="#sez-v" data-sec="V" style="' + stileTinta('V') + '" aria-label="Punti da verificare"><span>!</span></a>';
-
-    var c = conteggi(s.voci);
-    $('filtri').innerHTML = '<button type="button" data-filter="all">Tutte <b>' + s.voci.length + '</b></button>' +
-      ORDINE_PULSANTI.filter(function (k) { return c[k] > 0 || ['confermato', 'da_verificare', 'non_specificato'].indexOf(k) >= 0; }).map(function (k) {
-        return '<button type="button" data-filter="' + STATI[k].k + '"><span class="gl ' + STATI[k].k + '"></span>' + STATI[k].nome + ' <b>' + c[k] + '</b></button>';
-      }).join('');
-
     var aperte = s.voci.filter(eAperta).length;
     $('apri-chat').textContent = aperte ? 'Voci aperte (' + aperte + ')' : 'Nessuna voce aperta';
 
-    $('piede').textContent = 'Fonti: ' + (s.fonti || []).map(function (f) { return f.file; }).join('; ') +
-      '. Ogni valore rimanda alla frase originale, apribile da "Citazione testuale", con la pagina e il modo in cui il software l\'ha ritrovata nel PDF. I valori "Chiarito dal PM" non vengono dal regolamento.';
-    applicaFiltro(stato.filtro);
-    mostraVista(stato.vista || 'checklist');
+    disegnaChecklist();
     aggiornaIndicatore();
     if (!$('chat').hidden) disegnaChat();
   }
 
-  // Filtro per stato: nasconde tessere e gruppi, e le schede rimaste vuote
-  function applicaFiltro(f) {
-    stato.filtro = f;
-    var cards = Array.prototype.slice.call(document.querySelectorAll('#cards .card'));
-    document.querySelectorAll('#cards .tile, #cards .grp').forEach(function (t) {
-      t.hidden = f !== 'all' && t.getAttribute('data-st') !== f;
-    });
-    cards.forEach(function (c) {
-      c.hidden = f !== 'all' && c.querySelector('.tile:not([hidden])') === null;
-    });
-    document.querySelectorAll('#nav .nav-l').forEach(function (n) {
-      var sec = n.getAttribute('data-sec');
-      n.hidden = !cards.some(function (c) { return c.getAttribute('data-sec') === sec && !c.hidden; });
-    });
-    var trovato = false;
-    document.querySelectorAll('#filtri button').forEach(function (b) {
-      var on = b.getAttribute('data-filter') === f;
-      trovato = trovato || on;
-      b.setAttribute('aria-pressed', String(on));
-    });
-    if (!trovato && f !== 'all') applicaFiltro('all');
-  }
-  $('filtri').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-filter]');
-    if (b) applicaFiltro(b.getAttribute('data-filter'));
-  });
-
-  $('cards').addEventListener('click', async function (e) {
-    var r = e.target.closest('[data-rispondi]');
-    if (r) { apriChat(r.getAttribute('data-rispondi')); return; }
-    var a = e.target.closest('[data-annulla]');
-    if (a) {
-      var v = voce(a.getAttribute('data-annulla'));
-      if (!v || !v.chiarimento) return;
-      var ok = await finestra({
-        titolo: 'Annullare la risposta?',
-        testo: 'Annullare la risposta registrata per «' + v.parametro + '»? La voce torna aperta.',
-        si: 'Annulla la risposta',
-        no: 'Lascia com\'è'
-      });
-      if (!ok) return;
-      registraInChat(v.id, 'sistema', 'Risposta annullata da ' + stato.utente + '.');
-      if (v.chiarimento.origine === 'checklist' && v.checklist) v.checklist.esito = null;
-      v.chiarimento = null;
-      segnaModifica();
-      disegnaScheda();
-    }
-  });
   $('avvisi-scheda').addEventListener('click', function (e) {
     if (e.target.closest('[data-ricarica]')) { $('aggiungi').click(); return; }
     var c = e.target.closest('[data-chiudi-avviso]');
@@ -1952,7 +1752,7 @@ dialog .riga { margin-top: 16px; }
     var v = chat.id ? voce(chat.id) : null;
     if (!v) {
       $('chat-posizione').textContent = '';
-      corpo.innerHTML = '<div class="msg assistente">Nessuna voce aperta. Puoi salvare il file di lavoro e scaricare il documento di consegna con "Salva Word".</div>';
+      corpo.innerHTML = '<div class="msg assistente">Nessuna voce aperta. Puoi salvare il file di lavoro e scaricare il documento di consegna con "Salva PDF".</div>';
       return;
     }
     var pos = elenco.map(function (x) { return x.id; }).indexOf(v.id);
@@ -1961,7 +1761,7 @@ dialog .riga { margin-top: 16px; }
 
     var se = statoEffettivo(v);
     var html = '<div class="chat-voce"><h3>' + esc(v.parametro) + ' · sezione ' + esc(v.sezione) + '</h3>' +
-      '<div class="riga"><span class="chip ' + STATI[se].k + '">' + STATI[se].nome + '</span><a href="#voce-' + esc(v.id) + '" class="btn testo piccolo">Vai alla tessera</a></div>' +
+      '<div class="riga"><span class="chip ' + STATI[se].k + '">' + STATI[se].nome + '</span><a href="#" class="btn testo piccolo" data-vai-chat="' + esc(v.id) + '">Vai alla voce</a></div>' +
       (v.valore ? '<p class="lab">Valore estratto</p><p>' + esc(conFonti(v.valore)) + '</p>' : '') +
       '<p class="lab">Perché è aperta</p><p>' + esc(conFonti(v.motivo) || (v.stato === 'non_specificato' ? 'Il regolamento non tratta il parametro.' : 'Passaggio da verificare.')) + '</p>' +
       ((v.citazioni || []).length ? '<p class="lab">Citazione</p>' + v.citazioni.map(function (c) {
@@ -2054,6 +1854,14 @@ dialog .riga { margin-top: 16px; }
   });
 
   $('chat-corpo').addEventListener('click', function (e) {
+    // "Vai alla voce": chiude il pannello e porta alla voce nella checklist
+    var vai = e.target.closest('[data-vai-chat]');
+    if (vai) {
+      e.preventDefault();
+      chiudiChat();
+      vaiAllaVoce(vai.getAttribute('data-vai-chat'));
+      return;
+    }
     if (e.target.closest('[data-copia]')) {
       var testo = $('domanda-ente').textContent;
       if (navigator.clipboard) navigator.clipboard.writeText(testo).catch(function () {});
@@ -2142,7 +1950,6 @@ dialog .riga { margin-top: 16px; }
   // che altrimenti coprirebbe la voce.
   var evidenziata = null;
   function vaiAllaVoce(id) {
-    if (stato.vista !== 'checklist') mostraVista('checklist');
     var riga = $('checklist-corpo').querySelector('.ck-voce[data-voce="' + CSS.escape(id) + '"]');
     if (!riga) return false;
     if (window.innerWidth < 700) chiudiAssistente();
@@ -2229,7 +2036,7 @@ dialog .riga { margin-top: 16px; }
   // - le altre voci: flag tolto. Con commento e flag la voce passa a
   //   "Chiarito dal PM" (risposta con origine "checklist", il valore è il
   //   commento); con il solo commento resta da chiarire, il commento resta
-  //   nella scheda e nel Word e non va su Trello.
+  //   nella scheda e nel PDF e non va su Trello.
   // L'approvazione scrive su Trello le voci con il flag, accorpate nelle
   // schede standard della bacheca; ripetendola, Trello viene sovrascritto.
   function fissaInChecklist(v) {
@@ -2296,9 +2103,7 @@ dialog .riga { margin-top: 16px; }
     $('checklist-corpo').innerHTML = stato.config.sezioni.map(function (sez) {
       var proprie = voci.filter(function (v) { return v.sezione === sez.lettera; });
       if (!proprie.length) return '';
-      var su = proprie.filter(vaSuTrello).length;
-      return '<section class="ck-sez" style="' + stileTinta(sez.lettera) + '"><h3><span class="lettera">' + sez.lettera + '</span>' + esc(sez.titolo) +
-        '<small>' + su + ' su ' + proprie.length + ' per Trello</small></h3>' + proprie.map(rigaChecklist).join('') + '</section>';
+      return '<section class="ck-sez" style="' + stileTinta(sez.lettera) + '"><h3><span class="lettera">' + sez.lettera + '</span>' + esc(sez.titolo) + '</h3>' + proprie.map(rigaChecklist).join('') + '</section>';
     }).join('');
     if (!$('checklist-bacheca').value && stato.scheda.trello && stato.scheda.trello.bacheca) {
       $('checklist-bacheca').value = 'https://trello.com/b/' + stato.scheda.trello.bacheca;
@@ -2308,36 +2113,13 @@ dialog .riga { margin-top: 16px; }
 
   function plurale(n, uno, molti) { return n + ' ' + (n === 1 ? uno : molti); }
   function disegnaRiepilogoChecklist(errore) {
-    var voci = stato.scheda.voci;
-    var su = voci.filter(vaSuTrello);
-    var conf = su.filter(function (v) { return statoEffettivo(v) === 'confermato'; }).length;
-    var escluse = voci.filter(function (v) { return v.checklist && v.checklist.escludi && fissaInChecklist(v); }).length;
-    var daChiarire = voci.filter(function (v) { return !fissaInChecklist(v) && !vaSuTrello(v) && v.checklist && v.checklist.commento; }).length;
-    var testo = 'Con il flag: ' + plurale(su.length, 'voce', 'voci') + ' (' + plurale(conf, 'confermata', 'confermate') + ', ' + plurale(su.length - conf, 'chiarita', 'chiarite') + ' dal PM)' +
-      (escluse ? ' · ' + plurale(escluse, 'confermata esclusa', 'confermate escluse') : '') +
-      (daChiarire ? ' · ' + plurale(daChiarire, 'commentata ancora da chiarire', 'commentate ancora da chiarire') : '') + '.';
+    var testo = '';
     var t = stato.scheda.trello || {};
-    if (t.approvata) testo += ' Ultima approvazione: ' + (t.approvata.da || '') + ', ' + dataBreve(t.approvata.il) + '.';
+    if (t.approvata) testo = 'Ultima approvazione: ' + (t.approvata.da || '') + ', ' + dataBreve(t.approvata.il) + '.';
     var el = $('checklist-riepilogo');
     el.textContent = errore || testo;
     el.classList.toggle('errore', Boolean(errore));
   }
-
-  function mostraVista(vista) {
-    stato.vista = vista;
-    var ck = vista === 'checklist';
-    $('checklist').hidden = !ck;
-    $('cards').hidden = ck;
-    $('piede').hidden = ck;
-    $('nav').hidden = ck;
-    $('filtri').hidden = ck;
-    $('cambia-vista').textContent = ck ? 'Vedi le schede A-J' : 'Torna alla checklist';
-    if (ck) disegnaChecklist();
-  }
-  $('cambia-vista').addEventListener('click', function () {
-    mostraVista(stato.vista === 'checklist' ? 'schede' : 'checklist');
-    window.scrollTo(0, 0);
-  });
 
   function salvaCommento(v, testo) {
     var ck = v.checklist || {};
@@ -2570,7 +2352,7 @@ dialog .riga { margin-top: 16px; }
   });
 
   // ── Documento di consegna ────────────────────────────────────────────────
-  // Il documento di consegna è il Word generato dal servizio ("Salva Word").
+  // Il documento di consegna è il PDF generato dal servizio ("Salva PDF").
   // La stampa avviata dal browser produce una versione schematica dello
   // stesso contenuto (qui sotto). La dicitura in testa è fissa: il servizio la
   // usa per riconoscere un PDF di consegna caricato come regolamento.
@@ -2726,19 +2508,19 @@ dialog .riga { margin-top: 16px; }
     primaDellaStampa = null;
   });
 
-  // "Salva Word": l'app controlla i campi obbligatori, il servizio genera il
-  // documento di consegna (.docx) e la pagina lo scarica. La stampa del browser
+  // "Salva PDF": l'app controlla i campi obbligatori, il servizio genera il
+  // documento di consegna (.pdf) e la pagina lo scarica. La stampa del browser
   // (Ctrl+P o menu) produce il documento schematico qui sopra, con la
   // dicitura rossa se i campi mancano.
-  var wordInCorso = false;
-  async function salvaWord() {
-    if (!stato.scheda || wordInCorso) return;
-    if (!controllaObbligatori('salvare il documento Word')) return;
+  var pdfInCorso = false;
+  async function salvaPdf() {
+    if (!stato.scheda || pdfInCorso) return;
+    if (!controllaObbligatori('salvare il PDF')) return;
     var s = stato.scheda;
-    var bottone = $('salva-word');
-    wordInCorso = true;
+    var bottone = $('salva-pdf');
+    pdfInCorso = true;
     bottone.disabled = true;
-    bottone.textContent = 'Preparazione del Word…';
+    bottone.textContent = 'Preparazione del PDF…';
     try {
       var intestazioni = { 'Content-Type': 'application/json' };
       var codice = leggiLocale(CHIAVE_CODICE);
@@ -2765,7 +2547,7 @@ dialog .riga { margin-top: 16px; }
       };
       var risposta;
       try {
-        risposta = await fetch(endpoint() + '/api/word', { method: 'POST', headers: intestazioni, body: JSON.stringify(corpo) });
+        risposta = await fetch(endpoint() + '/api/pdf', { method: 'POST', headers: intestazioni, body: JSON.stringify(corpo) });
       } catch (e) {
         throw new Error('Il servizio non risponde. Controlla la connessione e riprova.');
       }
@@ -2779,20 +2561,20 @@ dialog .riga { margin-top: 16px; }
       var url = URL.createObjectURL(await risposta.blob());
       var a = document.createElement('a');
       a.href = url;
-      a.download = corpo.nomeFile + '.docx';
+      a.download = corpo.nomeFile + '.pdf';
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     } catch (err) {
-      finestra({ titolo: 'Documento Word non creato', testo: 'Non è stato possibile creare il documento Word. ' + err.message });
+      finestra({ titolo: 'PDF non creato', testo: 'Non è stato possibile creare il PDF di consegna. ' + err.message });
     } finally {
-      wordInCorso = false;
+      pdfInCorso = false;
       bottone.disabled = false;
-      bottone.textContent = 'Salva Word';
+      bottone.textContent = 'Salva PDF';
     }
   }
-  $('salva-word').addEventListener('click', salvaWord);
+  $('salva-pdf').addEventListener('click', salvaPdf);
 
   // ── Tema chiaro / scuro ──────────────────────────────────────────────────
   var TEMI = ['auto', 'light', 'dark'];

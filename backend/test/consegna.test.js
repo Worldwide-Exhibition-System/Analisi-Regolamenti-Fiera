@@ -176,7 +176,7 @@ test('Word: commento della checklist e approvazione Trello', async () => {
     ]
   }, { commessa: '001-2027', pm: 'PM Prova', data: '02/12/2026' });
   const note = d.sezioni[0].gruppi.flatMap((g) => g.voci).flatMap((v) => v.note.map((n) => n.testo));
-  assert.ok(note.some((t) => t.startsWith('Commento checklist (ancora da chiarire): chiedere all\'ente')));
+  assert.ok(note.some((t) => t.startsWith('Commento checklist: chiedere all\'ente')));
   assert.ok(!note.some((t) => t.startsWith('Commento checklist: ammessi')), 'il commento di una voce chiarita dalla checklist non si ripete');
   assert.ok(d.dati.some(([e, v]) => e === 'Checklist Trello' && v.startsWith('approvata da PM Prova')));
   assert.ok(note.includes('Esclusa dal PM dalla bacheca Trello'));

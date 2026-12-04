@@ -23,7 +23,7 @@ export class ErroreConsegna extends Error {
 
 // Stati come nella pagina: tre dall'estrazione, tre dalle risposte del PM
 export const ORDINE_STATI = ['confermato', 'chiarito', 'da_verificare', 'in_attesa', 'non_specificato', 'non_applicabile'];
-const STATI = {
+export const STATI = {
   confermato: { nome: 'Confermato', colore: '#15803d', simbolo: '●' },
   chiarito: { nome: 'Chiarito dal PM', colore: '#1d4ed8', simbolo: '■' },
   da_verificare: { nome: 'Da verificare', colore: '#b45309', simbolo: '▲' },
@@ -141,7 +141,7 @@ export function contenutoConsegna(scheda, intestazione = {}) {
     // Commento della checklist: per una voce chiarita dalla checklist è già il valore
     const ck = v.checklist || {};
     if (pulito(ck.commento) && !(k === 'chiarito' && r.origine === 'checklist')) {
-      voce.note.push({ testo: `Commento checklist${ck.esito === 'da_chiarire' ? ' (ancora da chiarire)' : ''}: ${pulito(ck.commento, 600)}${quando(ck) ? ' · ' + quando(ck) : ''}` });
+      voce.note.push({ testo: `Commento checklist: ${pulito(ck.commento, 600)}${quando(ck) ? ' · ' + quando(ck) : ''}` });
     }
     // Testo della voce modificato dal PM nella checklist: prende il posto del
     // valore, e quello di partenza resta scritto sotto
