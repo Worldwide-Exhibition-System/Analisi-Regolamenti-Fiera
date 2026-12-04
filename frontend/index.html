@@ -488,9 +488,6 @@ dialog .riga { margin-top: 16px; }
 
 /* ── Checklist Trello (vista d'apertura della scheda) ───────────────────── */
 .checklist { margin: 18px 0 0; border: 1px solid var(--btn-line); border-radius: 16px; background: var(--panel); }
-.ck-testa { padding: 18px 22px 14px; border-bottom: 1px solid var(--btn-line); }
-.ck-testa h2 { margin: 0 0 6px; font: 700 26px/1 var(--font-display); text-transform: uppercase; }
-.ck-testa p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 920px; }
 .ck-corpo { padding: 4px 22px 18px; display: flex; flex-direction: column; gap: 10px; }
 .ck-piede { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--btn-line); border-radius: 0 0 16px 16px; padding: 12px 22px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -6px 16px hsl(222 20% 10% / .07); }
 .ck-piede .riga { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
@@ -757,10 +754,7 @@ dialog .riga { margin-top: 16px; }
     <!-- Checklist: l'unica vista della scheda. Ogni voce ha il flag
          "Su Trello"; le confermate lo hanno già, le altre lo prendono quando
          il PM le chiarisce con un commento. -->
-    <section class="checklist" id="checklist" aria-labelledby="checklist-t">
-      <div class="ck-testa">
-        <h2 id="checklist-t">Checklist per Trello</h2>
-      </div>
+    <section class="checklist" id="checklist" aria-label="Checklist per Trello">
       <div class="ck-corpo" id="checklist-corpo"></div>
       <div class="ck-piede">
         <div class="riga">
