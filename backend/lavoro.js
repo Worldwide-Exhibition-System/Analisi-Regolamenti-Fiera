@@ -19,7 +19,7 @@
 // non ha la firma del file: lì valgono i sigilli voce per voce.
 
 import { firma, firmaValida } from './firma.js';
-import { indicizza, verificaVoce } from './verifica.js';
+import { indicizza, verificaVoce, conFrasi } from './verifica.js';
 
 export const FORMATO = 'wes-scheda-regolamenti';
 export const VERSIONE = 1;
@@ -193,7 +193,8 @@ export function riverifica(voci, fonti, segreto) {
   let ripristinate = 0;
   let ancoraAperte = 0;
   const nuove = voci.map((v) => {
-    if (!v.daRiverificare) return v;
+    // voci già a posto: solo la frase intera delle citazioni, se manca
+    if (!v.daRiverificare) return conFrasi(v, indici);
     const fontiCitate = (v.citazioni || []).map((c) => c.fonte);
     if (!fontiCitate.length || !fontiCitate.every((id) => indici.has(id))) {
       ancoraAperte++;

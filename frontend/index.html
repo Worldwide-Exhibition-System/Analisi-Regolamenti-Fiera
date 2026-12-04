@@ -526,7 +526,7 @@ dialog .riga { margin-top: 16px; }
 .ck-info:hover, .ck-info[aria-expanded="true"] { color: var(--fg); border-color: var(--fg); }
 .ck-info:focus-visible, .ck-chiudi:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .ck-fonte { position: absolute; z-index: 40; width: min(440px, calc(100vw - 32px)); max-height: min(60vh, 420px); overflow: auto; background: var(--panel); color: var(--fg); border: 1px solid var(--btn-line); border-radius: 12px; box-shadow: var(--ombra); padding: 10px 14px 12px; }
-.ck-fonte header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ck-fonte header { display: flex; justify-content: flex-end; align-items: center; margin-bottom: 8px; font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .ck-chiudi { border: 0; background: none; color: var(--muted); font: 400 22px/1 var(--font-body); cursor: pointer; padding: 0 2px; }
 .ck-chiudi:hover { color: var(--fg); }
 .ck-fonte blockquote { margin: 0 0 4px; padding: 4px 0 4px 10px; border-left: 3px solid var(--btn-line); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -1640,7 +1640,7 @@ dialog .riga { margin-top: 16px; }
     // commento della checklist su una voce rimasta da chiarire
     var commento = ck && ck.commento && ck.esito !== 'chiarito'
       ? '<p class="lab">Commento checklist</p><div class="risposta"><span>' + esc(ck.commento) + '</span><span class="chi">' +
-        (ck.esito === 'da_chiarire' ? 'Ancora da chiarire · ' : '') + esc(ck.da || '') + (ck.il ? ', ' + esc(dataBreve(ck.il)) : '') + '</span></div>'
+        esc(ck.da || '') + (ck.il ? ', ' + esc(dataBreve(ck.il)) : '') + '</span></div>'
       : '';
     if (!c) return commento;
     var righe = '';
@@ -2270,7 +2270,7 @@ dialog .riga { margin-top: 16px; }
         : '') +
       '<span class="chip ' + STATI[se].k + '">' + STATI[se].nome + '</span></span></div>';
     var chi = ck.da && (ck.commento || ck.testo) ? esc(ck.da) + (ck.il ? ', ' + esc(dataBreve(ck.il)) : '') : '';
-    var etichetta = esito === 'chiarito' ? 'Chiarito dal PM' : esito === 'da_chiarire' ? 'Ancora da chiarire' : '';
+    var etichetta = esito === 'chiarito' ? 'Chiarito dal PM' : '';
     var commento = '<textarea data-ck-commento rows="2" aria-label="Commento del PM su ' + esc(v.parametro) + '">' + esc(ck.commento || '') + '</textarea>' +
       '<p class="ck-stato">' + [etichetta, chi].filter(Boolean).join(' · ') + '</p>';
     if (fissa) {
@@ -2395,6 +2395,21 @@ dialog .riga { margin-top: 16px; }
     disegnaRiepilogoChecklist();
   }
 
+  // Riga della checklist aggiornata sul posto dopo un commento: non si
+  // sostituisce, così il clic sul quadratino che ha fatto uscire dal
+  // commento arriva al quadratino al primo colpo.
+  function aggiornaRigaChecklist(box, v) {
+    var tmp = document.createElement('div');
+    tmp.innerHTML = rigaChecklist(v);
+    var nuova = tmp.firstChild;
+    box.className = nuova.className;
+    box.setAttribute('data-esito', nuova.getAttribute('data-esito'));
+    var flag = box.querySelector('[data-ck-flag]'), nuovoFlag = nuova.querySelector('[data-ck-flag]');
+    if (flag && nuovoFlag) flag.checked = nuovoFlag.checked;
+    var vecchi = box.querySelectorAll('.ck-stato'), nuovi = nuova.querySelectorAll('.ck-stato');
+    for (var i = 0; i < vecchi.length && i < nuovi.length; i++) vecchi[i].innerHTML = nuovi[i].innerHTML;
+  }
+
   // ── Fonte testuale: piccolo riquadro sotto il pulsante "i" ──────────────
   var fonteAperta = null; // pulsante che ha aperto il riquadro
   function chiudiFonte(rimettiFuoco) {
@@ -2418,9 +2433,12 @@ dialog .riga { margin-top: 16px; }
       box.addEventListener('click', function (e) { if (e.target.closest('[data-chiudi-fonte]')) chiudiFonte(true); });
     }
     box.setAttribute('aria-label', 'Fonte nel regolamento: ' + v.parametro);
-    box.innerHTML = '<header><span>Fonte nel regolamento</span><button type="button" class="ck-chiudi" data-chiudi-fonte aria-label="Chiudi">×</button></header>' +
+    // la frase intera del regolamento (fino al primo punto), se il servizio
+    // l'ha ricavata dal PDF; altrimenti la citazione
+    box.innerHTML = '<header><button type="button" class="ck-chiudi" data-chiudi-fonte aria-label="Chiudi">×</button></header>' +
       (v.citazioni || []).filter(function (c) { return c && c.testo; }).map(function (c) {
-        return '<blockquote>' + esc(c.testo) + '</blockquote>' + origine(c);
+        return '<blockquote>' + esc(c.frase || c.testo) + '</blockquote>' +
+          (c.verificata === true ? '<span class="orig">' + esc(etichettaFonte(c.fonte)) + ', p.' + esc(c.pagina) + esc(paragrafo(c)) + '</span>' : origine(c));
       }).join('');
     box.hidden = false;
     // sotto il pulsante, allineato a destra; sopra se in basso non c'è spazio
@@ -2479,7 +2497,7 @@ dialog .riga { margin-top: 16px; }
       }
       pulisciChecklist(v);
       segnaModifica();
-      box.outerHTML = rigaChecklist(v);
+      aggiornaRigaChecklist(box, v);
       disegnaRiepilogoChecklist();
     }
   });

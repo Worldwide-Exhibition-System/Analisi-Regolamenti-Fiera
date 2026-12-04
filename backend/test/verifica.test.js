@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import {
-  normalizza, frammenti, indicizza, verificaCitazione, verificaVoce, verificaParagrafo, MOTIVO_NON_TROVATA
+  normalizza, frammenti, indicizza, verificaCitazione, verificaVoce, verificaParagrafo, fraseIntorno, conFrasi, MOTIVO_NON_TROVATA
 } from '../verifica.js';
 import { leggiPdf, chiudiOcr } from '../lettura.js';
 
@@ -189,6 +189,15 @@ test('NPE: citazione vera del golden (Reg. 6.17, p.20) confermata', () => {
   assert.equal(v.citazioni[0].metodo, 'testo');
 });
 
+test('NPE: la citazione ritrovata porta con sé la frase intera del regolamento', () => {
+  const v = verificaVoce({
+    id: 'insegne_neon', stato: 'confermato', valore: 'Vietate',
+    citazioni: [{ fonte: 'f1', pagina: 20, testo: 'Signs involving the use of neon' }]
+  }, regolamento);
+  assert.equal(v.citazioni[0].verificata, true);
+  assert.match(v.citazioni[0].frase, /^Signs involving the use of neon or similar gases are prohibited.$/);
+});
+
 test('NPE: citazione inventata di proposito respinta', () => {
   const v = verificaVoce({
     id: 'altezza_insegne', stato: 'confermato', valore: '30 ft',
@@ -223,4 +232,53 @@ test('NPE: pagina indicata sbagliata di uno, corretta', () => {
   assert.equal(v.stato, 'confermato');
   assert.equal(v.citazioni[0].pagina, 20);
   assert.equal(v.citazioni[0].paginaIndicata, 19);
+});
+
+// ── Frase intera intorno alla citazione ───────────────────────────────────
+
+const PAGINA = `10. Booth Specifications and Height Restrictions
+Exhibitors must keep within their space. Regular and specially built backwalls including signs may not
+exceed an overall height of eight (8) feet for inline/linear booths or ten (10) feet for corner booths. All
+equipment must be U.L. approved and 2.5 m wide max. per unit. Displays must be speci-
+fically approved.
+
+Next paragraph without a full stop
+Other text.`;
+
+test("frase intera: dall'inizio della frase fino al primo punto dopo la citazione", () => {
+  assert.equal(fraseIntorno('Regular and specially built backwalls including signs may not exceed an overall height of eight (8) feet for inline/linear booths or', PAGINA),
+    'Regular and specially built backwalls including signs may not exceed an overall height of eight (8) feet for inline/linear booths or ten (10) feet for corner booths.');
+});
+
+test('frase intera: sigle, decimali e abbreviazioni non chiudono la frase', () => {
+  assert.equal(fraseIntorno('equipment must be U.L. approved', PAGINA), 'All equipment must be U.L. approved and 2.5 m wide max. per unit.');
+});
+
+test('frase intera: sillabazione a fine riga ricomposta, capoverso come confine', () => {
+  assert.equal(fraseIntorno('Displays must be specifically approved', PAGINA), 'Displays must be specifically approved.');
+  assert.equal(fraseIntorno('Next paragraph without', PAGINA), 'Next paragraph without a full stop Other text.');
+});
+
+test('frase intera: citazione non ritrovata → nessuna frase', () => {
+  assert.equal(fraseIntorno('testo che non compare nella pagina', PAGINA), null);
+});
+
+test('frase intera: senza punto entro il margine si taglia con i puntini', () => {
+  const lunga = 'Inizio. ' + 'parola '.repeat(200) + 'citazione cercata qui ' + 'altra '.repeat(200);
+  const f = fraseIntorno('citazione cercata qui', lunga);
+  assert.ok(f.startsWith('… ') && f.endsWith(' …') && f.includes('citazione cercata qui'));
+  assert.ok(f.length < 1300);
+});
+
+test('conFrasi: aggiunge la frase alle citazioni già ritrovate senza cambiare il resto', () => {
+  const indici = new Map([['f1', indicizza([{ numero: 3, testo: PAGINA }])]]);
+  const voce = { id: 'x', stato: 'confermato', sigillo: 'abc', citazioni: [
+    { fonte: 'f1', pagina: 3, testo: 'equipment must be U.L. approved', verificata: true, metodo: 'testo' },
+    { fonte: 'f1', pagina: 3, testo: 'altro', verificata: false }
+  ] };
+  const v = conFrasi(voce, indici);
+  assert.equal(v.citazioni[0].frase, 'All equipment must be U.L. approved and 2.5 m wide max. per unit.');
+  assert.equal(v.citazioni[1].frase, undefined);
+  assert.equal(v.sigillo, 'abc');
+  assert.equal(conFrasi(v, indici), v); // già completa: invariata
 });
